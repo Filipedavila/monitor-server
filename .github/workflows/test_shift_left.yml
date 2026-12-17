@@ -33,6 +33,9 @@ jobs:
       - name: Run Linter Checks
         run: npm run lint
 
+      - name: Check Architecture Boundaries
+        run: npm run arch:check
+
       - name: Verify TypeScript Compilation
         run: npm run build
 

@@ -1,7 +1,74 @@
 /* global module */
+// Bounded contexts: notes/DOMAIN.md. Specs and test harnesses may mix contexts.
+const CONTEXT_PROD_CODE = {
+  pathNot: ['[.](?:spec|test)[.]ts$', '[.]test-harness[.]ts$', '(^|/)tests?/'],
+};
+const ctx = (name) => `^src/domains/${name}/`;
+
+const dddRules = [
+  {
+    name: 'ddd-identity-isolated',
+    severity: 'error',
+    comment:
+      'Identity depends on no other context. Links between users and resources belong in allocations.',
+    from: { path: ctx('identity'), ...CONTEXT_PROD_CODE },
+    to: { path: '^src/domains/', pathNot: ctx('identity') },
+  },
+  {
+    name: 'ddd-identity-only-user-entity',
+    severity: 'error',
+    comment: 'From identity, only the User entity may be imported (createdBy, updatedBy).',
+    from: { path: ctx('(?:inventory|audit-engine|compliance)'), ...CONTEXT_PROD_CODE },
+    to: { path: ctx('identity'), pathNot: '^src/domains/identity/user/user[.]entity[.]ts$' },
+  },
+  {
+    name: 'ddd-supporting-not-to-core',
+    severity: 'error',
+    comment: 'Other contexts depend on inventory, never the opposite. Use a port or an event.',
+    from: { path: ctx('inventory'), ...CONTEXT_PROD_CODE },
+    to: { path: ctx('(?:audit-engine|compliance|allocations|analytics)') },
+  },
+  {
+    name: 'ddd-inventory-ports-are-contracts',
+    severity: 'error',
+    comment: 'Inventory ports are implemented elsewhere and import nothing from outside inventory.',
+    from: { path: '^src/domains/inventory/ports/' },
+    to: { path: '^src/', pathNot: ctx('inventory') },
+  },
+  {
+    name: 'ddd-compliance-not-to-audit',
+    severity: 'error',
+    comment: 'Results flow from audit-engine to compliance, never back.',
+    from: { path: ctx('compliance'), ...CONTEXT_PROD_CODE },
+    to: { path: ctx('audit-engine') },
+  },
+  {
+    name: 'ddd-core-not-to-allocations-internals',
+    severity: 'error',
+    comment: 'Access is enforced from outside, by core/authorization.',
+    from: { path: ctx('(?:audit-engine|compliance)'), ...CONTEXT_PROD_CODE },
+    to: { path: ctx('allocations') },
+  },
+  {
+    name: 'ddd-analytics-isolated',
+    severity: 'error',
+    comment: 'Analytics only reads ClickHouse.',
+    from: { path: ctx('analytics'), ...CONTEXT_PROD_CODE },
+    to: { path: '^src/domains/', pathNot: ctx('analytics') },
+  },
+  {
+    name: 'ddd-no-one-depends-on-analytics',
+    severity: 'error',
+    comment: 'No context depends on the analytics read model.',
+    from: { path: '^src/domains/[^/]+/', pathNot: ctx('analytics') },
+    to: { path: ctx('analytics') },
+  },
+];
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
+    ...dddRules,
     {
       name: 'no-circular',
       severity: 'warn',
@@ -142,7 +209,10 @@ module.exports = {
         'from.pathNot re of the not-to-dev-dep rule in the dependency-cruiser configuration',
       from: {
         path: '^(src)',
-        pathNot: '[.](?:spec|test)[.](?:js|mjs|cjs|jsx|ts|mts|cts|tsx)$',
+        pathNot: [
+          '[.](?:spec|test)[.](?:js|mjs|cjs|jsx|ts|mts|cts|tsx)$',
+          '[.]test-harness[.]ts$',
+        ],
       },
       to: {
         dependencyTypes: ['npm-dev'],

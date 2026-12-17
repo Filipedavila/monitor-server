@@ -41,7 +41,9 @@
     "security:scan": "semgrep scan --config .semgrep.yml",
     "security:scan:ci": "semgrep scan --pro --config .semgrep/ --config p/nestjs --config p/typescript --config p/secrets --json ",
     "security:scan:local": "semgrep scan --pro --config .semgrep/ --config p/nestjs --config p/typescript --config p/secrets --sarif --output semgrep.sarif  --metrics=off",
-    "prepare": "husky"
+    "prepare": "husky",
+    "arch:check": "depcruise src --config .dependency-cruiser.js --ignore-known --output-type err",
+    "arch:baseline": "depcruise src --config .dependency-cruiser.js --output-type baseline --output-to .dependency-cruiser-known-violations.json"
   },
   "dependencies": {
     "@a12e/accessmonitor-rulesets": "2.0.0",

@@ -1,1 +1,5 @@
 npx lint-staged
+
+if git diff --cached --name-only --diff-filter=ACMRD | grep -qE '^(src/.*\.ts|\.dependency-cruiser(-known-violations)?\.(js|json))$'; then
+  npm run -s arch:check
+fi
