@@ -15,6 +15,7 @@ import {
   BASE_CONTEXT_CONFIG_TOKEN,
   RepositoryTableConfig,
 } from 'src/common/repositories/base-context';
+import { EvaluationScoreSql } from '../ports/evaluation-score.port';
 
 @Injectable()
 export class PageRepository extends ContextAwareRepository<
@@ -31,6 +32,8 @@ export class PageRepository extends ContextAwareRepository<
     configService: ConfigService,
     @Inject(BASE_CONTEXT_CONFIG_TOKEN)
     tableConfig: RepositoryTableConfig,
+    @Inject(EvaluationScoreSql)
+    private readonly scoreSql: EvaluationScoreSql,
   ) {
     super(orm, logger, configService, tableConfig);
   }
@@ -104,20 +107,11 @@ export class PageRepository extends ContextAwareRepository<
   }
 
   /**
-   * The evaluations of the page that count: only those of the contexts whose pages are asked
-   * for, so that Monitor never gets the evaluations of the AMS.
-   *
+   * Only in the contexts asked for, so that Monitor never gets the evaluations of the AMS.
    * Needs the parameter `contextIds`.
    */
-  private latestEvaluationFromSql(): string {
-    return `FROM evaluations e
-      WHERE e.page_id = ${this.alias}.id
-        AND EXISTS (
-          SELECT 1 FROM evaluation_contexts ec
-          WHERE ec.evaluation_id = e.id AND ec.context_id IN (:...contextIds)
-        )
-      ORDER BY e.created_at DESC
-      LIMIT 1`;
+  private latestEvaluationSql(): string {
+    return this.scoreSql.latestEvaluationOfPage(`${this.alias}.id`, ':...contextIds');
   }
 
   /**
@@ -126,8 +120,7 @@ export class PageRepository extends ContextAwareRepository<
    */
   protected latestEvaluationScoreSql(): string {
     return `(
-      SELECT e.score
-      ${this.latestEvaluationFromSql()}
+      SELECT le.score FROM ${this.latestEvaluationSql()} le
     )`;
   }
 
@@ -168,15 +161,15 @@ export class PageRepository extends ContextAwareRepository<
       `${this.alias}.archived_at AS "archivedAt"`,
       `(
       SELECT json_build_object(
-        'id', e.id,
-        'score', e.score,
-        'createdAt', e.created_at,
-        'A', e."A",
-        'AA', e."AA",
-        'AAA', e."AAA",
-        'tagCount', e.tag_count
+        'id', le.id,
+        'score', le.score,
+        'createdAt', le.created_at,
+        'A', le."A",
+        'AA', le."AA",
+        'AAA', le."AAA",
+        'tagCount', le.tag_count
       )
-      ${this.latestEvaluationFromSql()}
+      FROM ${this.latestEvaluationSql()} le
     ) AS evaluation`,
     ]);
 

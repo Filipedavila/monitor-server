@@ -6,6 +6,7 @@ import { BASE_CONTEXT_CONFIG_TOKEN } from 'src/common/repositories/base-context'
 import { AppLoggerService } from 'src/core/app-logger/app-logger.service';
 import { RoleSlug } from 'src/core/authentication/interfaces/types';
 import { FgaService } from 'src/core/authorization/fga.service';
+import { EvaluationScoreSqlProvider } from 'src/domains/audit-engine/evaluation/queries/evaluation-score-sql.module';
 import { Page } from 'src/domains/inventory/page/page.entity';
 import { PageRepository } from 'src/domains/inventory/page/page.repository';
 import { PageService } from 'src/domains/inventory/page/page.service';
@@ -51,6 +52,7 @@ export function setupPageHarness() {
       providers: [
         PageService,
         PageRepository,
+        EvaluationScoreSqlProvider,
         { provide: FgaService, useValue: fga },
         { provide: getRepositoryToken(Page), useValue: db.dataSource.getRepository(Page) },
         { provide: getRepositoryToken(Website), useValue: db.dataSource.getRepository(Website) },

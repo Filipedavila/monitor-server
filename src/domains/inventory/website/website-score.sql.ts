@@ -1,50 +1,51 @@
+import { EvaluationScoreSql } from '../ports/evaluation-score.port';
+
+/** From the latest evaluation of each active page, in one context. NULL when there is none. */
+export interface WebsiteEvaluationSummary {
+  avgScore: number | null;
+  A: number | null;
+  AA: number | null;
+  AAA: number | null;
+}
+
 /**
- * Scalar subquery: the average of the latest evaluation score of each active
- * (not deleted, not archived) page of a website, rounded to one decimal.
- * Only the pages of the context, and their evaluations of that same context, count.
- * NULL when no page of the website has a scored evaluation.
- *
- * Needs the parameter `scoreContextId`: the context of who asks (AMS or Monitor).
- *
- * @param idColumn Reference to the id of the website in the outer query, e.g. `w.id`.
- *   It becomes part of the SQL text, so it must never come from a request.
+ * Scalar subquery, as JSON. Needs the parameter `scoreContextId`.
+ * `idColumn` is interpolated: never pass user input.
  */
-export const avgLastEvaluationScoreSql = (idColumn: string): string => `(
-      SELECT ROUND(AVG(le.score), 1)
+export const websiteSummarySql = (scoreSql: EvaluationScoreSql, idColumn: string): string => `(
+      SELECT json_build_object(
+        'avgScore', ROUND(AVG(le.score), 1),
+        'A', SUM(le."A"),
+        'AA', SUM(le."AA"),
+        'AAA', SUM(le."AAA")
+      )
       FROM pages pg
       INNER JOIN page_contexts pc
         ON pc.page_id = pg.id AND pc.context_id = :scoreContextId
-      INNER JOIN LATERAL (
-        SELECT ev.score
-        FROM evaluations ev
-        INNER JOIN evaluation_contexts ec
-          ON ec.evaluation_id = ev.id AND ec.context_id = :scoreContextId
-        WHERE ev.page_id = pg.id
-        ORDER BY ev.created_at DESC
-        LIMIT 1
-      ) le ON TRUE
+      INNER JOIN LATERAL ${scoreSql.latestEvaluationOfPage('pg.id', ':scoreContextId')} le ON TRUE
       WHERE pg.website_id = ${idColumn}
         AND pg.deleted_at IS NULL
         AND pg.archived_at IS NULL
     )`;
 
-/**
- * The score of every website, in a single pass. The same rule as `avgLastEvaluationScoreSql`,
- * for when the score of many websites is needed at once.
- *
- * Needs the parameter `scoreContextId`.
- */
-export const websiteScoresSql = `
-  SELECT pg.website_id, ROUND(AVG(l.score), 1) AS score
+/** The same as `websiteSummarySql`, for every website in a single pass. */
+export const websiteScoresSql = (scoreSql: EvaluationScoreSql): string => `
+  SELECT
+    pg.website_id,
+    ROUND(AVG(l.score), 1) AS score,
+    SUM(l."A") AS "A",
+    SUM(l."AA") AS "AA",
+    SUM(l."AAA") AS "AAA"
   FROM pages pg
   INNER JOIN page_contexts pc
     ON pc.page_id = pg.id AND pc.context_id = :scoreContextId
-  INNER JOIN (
-    SELECT DISTINCT ON (ev.page_id) ev.page_id, ev.score
-    FROM evaluations ev
-    INNER JOIN evaluation_contexts ec
-      ON ec.evaluation_id = ev.id AND ec.context_id = :scoreContextId
-    ORDER BY ev.page_id, ev.created_at DESC
-  ) l ON l.page_id = pg.id
+  INNER JOIN ${scoreSql.latestEvaluationPerPage(':scoreContextId')} l ON l.page_id = pg.id
   WHERE pg.deleted_at IS NULL AND pg.archived_at IS NULL
   GROUP BY pg.website_id`;
+
+export const joinedWebsiteSummarySql = (alias: string): string => `json_build_object(
+      'avgScore', ${alias}.score,
+      'A', ${alias}."A",
+      'AA', ${alias}."AA",
+      'AAA', ${alias}."AAA"
+    )`;

@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { Directory } from '../directory.entity';
@@ -17,6 +17,7 @@ import { UpdateDirectory } from '../dto/update-diretory.dto';
 import { DirectoryWithAvgScore } from '../types';
 import { SecurityContext } from 'src/core/authorization/SecurityContext';
 import { directoryScoresSql } from '../directory-score.sql';
+import { EvaluationScoreSql } from '../../ports/evaluation-score.port';
 
 export interface DirectoryFilter extends BaseFilter {
   id?: number;
@@ -44,6 +45,8 @@ export class DirectoryRepository extends BaseTransactionalRepository<
     protected readonly ormRepo: Repository<Directory>,
     logger: AppLoggerService,
     configService: ConfigService,
+    @Inject(EvaluationScoreSql)
+    private readonly scoreSql: EvaluationScoreSql,
   ) {
     super(ormRepo, logger, configService);
   }
@@ -84,7 +87,11 @@ export class DirectoryRepository extends BaseTransactionalRepository<
 
     const query = connection.createQueryBuilder().from(Directory, this.alias);
     // The score of every directory is calculated in one query, not once for each one
-    query.leftJoin(`(${directoryScoresSql})`, 'ds', `ds.directory_id = ${this.alias}.id`);
+    query.leftJoin(
+      `(${directoryScoresSql(this.scoreSql)})`,
+      'ds',
+      `ds.directory_id = ${this.alias}.id`,
+    );
     this.applyDynamicFilters(query, filters);
     this.applyDynamicSorting(query, sortings);
     // Each context sees only the pages and evaluations of its own context

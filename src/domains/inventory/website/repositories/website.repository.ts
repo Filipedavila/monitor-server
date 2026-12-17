@@ -17,9 +17,19 @@ import { FGA_RESOURCE } from 'src/core/authorization/types/fga.types';
 import { AUTHORIZATION_ACTION } from 'src/core/authorization/registry/registry.keys';
 import { AuthorizationEvent } from 'src/core/authorization/queue/payload.types';
 import { ContextAwareRepository } from 'src/common/repositories/context-aware.repository';
-import { avgLastEvaluationScoreSql, websiteScoresSql } from '../website-score.sql';
+import {
+  joinedWebsiteSummarySql,
+  WebsiteEvaluationSummary,
+  websiteScoresSql,
+  websiteSummarySql,
+} from '../website-score.sql';
 import { RepositoryTableConfig } from 'src/common/repositories/base-context';
 import { WEBSITE_CONTEXT_METADATA_CONFIG } from '../website.constants';
+import { EvaluationScoreSql } from '../../ports/evaluation-score.port';
+
+type WebsiteRow = Omit<WebsiteWithScoreDTO, keyof WebsiteEvaluationSummary> & {
+  summary: WebsiteEvaluationSummary;
+};
 
 @Injectable()
 export class WebsiteRepository extends ContextAwareRepository<
@@ -38,6 +48,8 @@ export class WebsiteRepository extends ContextAwareRepository<
     protected readonly outboxService: OutboxService,
     @Inject(WEBSITE_CONTEXT_METADATA_CONFIG)
     protected readonly tableConfig: RepositoryTableConfig,
+    @Inject(EvaluationScoreSql)
+    private readonly scoreSql: EvaluationScoreSql,
   ) {
     super(orm, logger, configService, tableConfig);
   }
@@ -123,7 +135,11 @@ export class WebsiteRepository extends ContextAwareRepository<
     // is much faster than one for each row. Without it, only the rows of the page are scored.
     const sortedByScore = sortings?.score !== undefined;
     if (sortedByScore) {
-      query.leftJoin(`(${websiteScoresSql})`, 'ws', `ws.website_id = ${this.alias}.id`);
+      query.leftJoin(
+        `(${websiteScoresSql(this.scoreSql)})`,
+        'ws',
+        `ws.website_id = ${this.alias}.id`,
+      );
     }
     this.applyDynamicSorting(query, sortings);
     // Each context sees only the pages and evaluations of its own context
@@ -139,18 +155,23 @@ export class WebsiteRepository extends ContextAwareRepository<
     this.applyDynamicFilters(countQuery, filters);
     countQuery.select(`COUNT(DISTINCT ${this.alias}.id)`, 'total');
 
-    query.select(this.readColumns(sortedByScore ? 'ws.score' : this.avgLastEvaluationScoreSql()));
+    query.select(
+      this.readColumns(sortedByScore ? joinedWebsiteSummarySql('ws') : this.summarySql()),
+    );
 
     const { page, limit } = this.applyPagination(query, pagination);
 
     const [rawData, countResult] = await Promise.all([
-      query.getRawMany<WebsiteWithScoreDTO>(),
+      query.getRawMany<WebsiteRow>(),
       countQuery.getRawOne<{ total: string }>(),
     ]);
 
     const totalCount = parseInt(countResult?.total ?? '0', 10);
 
-    return { data: rawData, meta: this.calculatePaginationMeta(totalCount, page, limit) };
+    return {
+      data: rawData.map((row) => this.withSummary(row)),
+      meta: this.calculatePaginationMeta(totalCount, page, limit),
+    };
   }
 
   /**
@@ -165,7 +186,7 @@ export class WebsiteRepository extends ContextAwareRepository<
       .createQueryBuilder()
       .from(Website, this.alias)
       .leftJoin(`${this.alias}.institution`, 'i')
-      .select(this.readColumns(this.avgLastEvaluationScoreSql()))
+      .select(this.readColumns(this.summarySql()))
       .addSelect([
         'i.id AS "iId"',
         'i.short_name AS "iShortName"',
@@ -189,12 +210,12 @@ export class WebsiteRepository extends ContextAwareRepository<
       iUpdatedAt,
       iCreatedById,
       iUpdatedById,
-      ...website
+      ...columns
     } = row;
     // The detail gives the institution itself, not its id
-    delete website.institutionId;
+    delete columns.institutionId;
     return {
-      ...website,
+      ...this.withSummary(columns as WebsiteRow),
       institution:
         iId == null
           ? null
@@ -210,8 +231,8 @@ export class WebsiteRepository extends ContextAwareRepository<
     };
   }
 
-  /** The columns of a website as the reads give it. `score` is the SQL of its average score */
-  private readColumns(score: string): string[] {
+  /** `summary` is the SQL of the `WebsiteEvaluationSummary` */
+  private readColumns(summary: string): string[] {
     const w = this.alias;
     return [
       `${w}.id AS id`,
@@ -225,12 +246,16 @@ export class WebsiteRepository extends ContextAwareRepository<
       `${w}.updated_by_id AS "updatedById"`,
       `${w}.deleted_at AS "deletedAt"`,
       `${w}.deleted_by_id AS "deletedById"`,
-      `${score}::float AS "avgScore"`,
+      `${summary} AS summary`,
     ];
   }
 
-  protected avgLastEvaluationScoreSql(): string {
-    return avgLastEvaluationScoreSql(`${this.alias}.id`);
+  private withSummary({ summary, ...website }: WebsiteRow): WebsiteWithScoreDTO {
+    return { ...website, ...summary };
+  }
+
+  private summarySql(): string {
+    return websiteSummarySql(this.scoreSql, `${this.alias}.id`);
   }
 
   private applyPaginationConstraints(

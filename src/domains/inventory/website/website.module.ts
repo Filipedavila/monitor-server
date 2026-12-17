@@ -5,8 +5,6 @@ import { Website } from './website.entity';
 import { Tag } from '../tag/tag.entity';
 import { Page } from '../page/page.entity';
 import { WebsiteController } from './website.controller';
-import { AccessibilityStatementModule } from 'src/domains/compliance/accessibility-statement/accessibility-statement.module';
-import { EvaluationModule } from 'src/domains/audit-engine/evaluation/evaluation.module';
 import { WebsiteRepository } from './repositories/website.repository';
 import { RepositoryTableConfig } from 'src/common/repositories/base-context';
 import { WEBSITE_CONTEXT_METADATA_CONFIG } from './website.constants';
@@ -30,12 +28,8 @@ export const WebsiteTableConfigProvider: Provider = {
   }),
 };
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([Tag, Website, Page]),
-    AccessibilityStatementModule,
-    EvaluationModule,
-  ],
-  exports: [WebsiteService, TypeOrmModule, AccessibilityStatementModule, WebsiteRepository],
+  imports: [TypeOrmModule.forFeature([Tag, Website, Page])],
+  exports: [WebsiteService, TypeOrmModule, WebsiteRepository],
   providers: [WebsiteService, WebsiteRepository, WebsiteTableConfigProvider],
   controllers: [WebsiteController],
 })

@@ -1,3 +1,4 @@
+import { EvaluationScoreSql } from '../ports/evaluation-score.port';
 import { websiteScoresSql } from '../website/website-score.sql';
 
 /**
@@ -9,8 +10,8 @@ import { websiteScoresSql } from '../website/website-score.sql';
  *
  * Needs the parameter `scoreContextId`.
  */
-export const directoryScoresSql = `
-  WITH website_scores AS (${websiteScoresSql}),
+export const directoryScoresSql = (scoreSql: EvaluationScoreSql): string => `
+  WITH website_scores AS (${websiteScoresSql(scoreSql)}),
   directory_websites AS (
     SELECT dw.directory_id, dw.website_id, s.score
     FROM v_directory_website dw

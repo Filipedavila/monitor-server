@@ -126,6 +126,17 @@ describe('Directories (Postgres)', () => {
       };
       const scoreOf = async (id: number) => (await list({ filters: { id } })).data[0].avgScore;
 
+      it('counts only the latest evaluation of each page', async () => {
+        const t = await newTag();
+        const website = await newWebsite();
+        const page = await newPage(website);
+        await evaluate(page, '8.0', AMS, new Date('2026-01-01'));
+        await evaluate(page, '2.0', AMS, new Date('2025-01-01'));
+        await tag(website, t);
+
+        expect(await scoreOf(await newDirectoryWith('UNION', [t]))).toBe(8);
+      });
+
       it('is the average of the scores of its websites, not of its pages', async () => {
         const t = await newTag();
         const [a, b] = [await newWebsite(), await newWebsite()];

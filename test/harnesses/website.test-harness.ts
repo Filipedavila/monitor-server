@@ -5,6 +5,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { AppLoggerService } from 'src/core/app-logger/app-logger.service';
 import { Outbox } from 'src/core/outbox/outbox.entity';
 import { OutboxService } from 'src/core/outbox/outbox.service';
+import { EvaluationScoreSqlProvider } from 'src/domains/audit-engine/evaluation/queries/evaluation-score-sql.module';
 import { WebsiteRepository } from 'src/domains/inventory/website/repositories/website.repository';
 import { Website } from 'src/domains/inventory/website/website.entity';
 import { WebsiteTableConfigProvider } from 'src/domains/inventory/website/website.module';
@@ -27,6 +28,7 @@ export function setupWebsiteHarness() {
         WebsiteService,
         WebsiteRepository,
         WebsiteTableConfigProvider,
+        EvaluationScoreSqlProvider,
         OutboxService,
         { provide: getRepositoryToken(Website), useValue: db.dataSource.getRepository(Website) },
         { provide: AppLoggerService, useValue: { log() {}, error() {}, warn() {}, debug() {} } },

@@ -32,6 +32,9 @@ describe('Websites: reading (Postgres)', () => {
   const h = setupWebsiteHarness();
   /** The list and the detail give a website with these fields, and no others */
   const READ_FIELDS = [
+    'A',
+    'AA',
+    'AAA',
     'avgScore',
     'baseUrl',
     'createdAt',
@@ -145,6 +148,9 @@ describe('Websites: reading (Postgres)', () => {
         deletedAt: null,
         deletedById: null,
         avgScore: null,
+        A: null,
+        AA: null,
+        AAA: null,
       });
     });
 
@@ -184,6 +190,91 @@ describe('Websites: reading (Postgres)', () => {
       await evaluate(outside, '10.0'); // an AMS evaluation, on a page that is not an AMS page
 
       expect((await list()).data[0].avgScore).toBe(4);
+    });
+
+    describe('errors by level', () => {
+      const evaluateErrors = async (
+        pageId: number,
+        errors: [number, number, number] | null,
+        contextId = AMS,
+        createdAt = new Date('2026-01-01'),
+      ) => {
+        const [A, AA, AAA] = errors ?? [];
+        const { id } = await createEvaluation(h.dataSource, {
+          pageId,
+          createdAt,
+          ...(errors && { score: '5.0', A, AA, AAA }),
+        });
+        await createEvaluationContext(h.dataSource, { evaluationId: id, contextId });
+        return id;
+      };
+      /** Also checks that sorting by score gives the same counts */
+      const errorsOf = async (user = admin) => {
+        const read = async (query: object) =>
+          Object.fromEntries((await list(query, user)).data.map((w) => [w.id, [w.A, w.AA, w.AAA]]));
+        const errors = await read({});
+        expect(await read({ sorts: { score: 'DESC' } })).toEqual(errors);
+        return errors;
+      };
+
+      it('adds up the latest evaluation of each active page of every website', async () => {
+        const several = await newWebsite({ contexts: [AMS] });
+        const single = await newWebsite({ contexts: [AMS] });
+        const none = await newWebsite({ contexts: [AMS] });
+        const page = await newPage(several);
+        await evaluateErrors(page, [50, 50, 50], AMS, new Date('2025-01-01')); // not the latest
+        await evaluateErrors(page, [1, 2, 3]);
+        await evaluateErrors(await newPage(several), [10, 0, 30]);
+        await evaluateErrors(
+          await newPage(several, undefined, { archivedAt: new Date() }),
+          [9, 9, 9],
+        );
+        await evaluateErrors(
+          await newPage(several, undefined, { deletedAt: new Date() }),
+          [9, 9, 9],
+        );
+        await evaluateErrors(await newPage(single), [0, 0, 4]);
+        await newPage(none);
+
+        expect(await errorsOf()).toEqual({
+          [several]: [11, 2, 33],
+          [single]: [0, 0, 4],
+          [none]: [null, null, null],
+        });
+      });
+
+      it('counts only the pages and evaluations of the context of who asks', async () => {
+        const website = await newWebsite({ contexts: [AMS, MONITOR] });
+        await createUserWebsite(h.dataSource, { websiteId: website, userId: monitor.id });
+        const page = await newPage(website);
+        await createPageContext(h.dataSource, { pageId: page, contextId: MONITOR });
+        await evaluateErrors(page, [1, 2, 3], AMS);
+        await evaluateErrors(page, [4, 5, 6], MONITOR, new Date('2026-02-01'));
+        await evaluateErrors(await newPage(website, undefined, {}, MONITOR), [10, 10, 10], AMS);
+
+        expect(await errorsOf(admin)).toEqual({ [website]: [1, 2, 3] });
+        expect(await errorsOf(monitor)).toEqual({ [website]: [4, 5, 6] });
+      });
+
+      it('goes back to the evaluation before when the latest is removed', async () => {
+        const website = await newWebsite({ contexts: [AMS] });
+        const page = await newPage(website);
+        await evaluateErrors(page, [1, 2, 3], AMS, new Date('2025-01-01'));
+        const latest = await evaluateErrors(page, [7, 8, 9]);
+        expect(await errorsOf()).toEqual({ [website]: [7, 8, 9] });
+
+        await h.dataSource.query('DELETE FROM evaluations WHERE id = $1', [latest]);
+
+        expect(await errorsOf()).toEqual({ [website]: [1, 2, 3] });
+      });
+
+      it('leaves out a page whose latest evaluation has no result yet', async () => {
+        const website = await newWebsite({ contexts: [AMS] });
+        await evaluateErrors(await newPage(website), [1, 2, 3]);
+        await evaluateErrors(await newPage(website), null);
+
+        expect(await errorsOf()).toEqual({ [website]: [1, 2, 3] });
+      });
     });
 
     it('gives the same score whether or not the list is sorted by score', async () => {

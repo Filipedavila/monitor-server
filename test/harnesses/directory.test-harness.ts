@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 
 import { AppLoggerService } from 'src/core/app-logger/app-logger.service';
 import { RoleSlug } from 'src/core/authentication/interfaces/types';
+import { EvaluationScoreSqlProvider } from 'src/domains/audit-engine/evaluation/queries/evaluation-score-sql.module';
 import { Directory } from 'src/domains/inventory/directory/directory.entity';
 import { DirectoryService } from 'src/domains/inventory/directory/directory.service';
 import { DirectoryRepository } from 'src/domains/inventory/directory/repositories/directory.repository';
@@ -24,6 +25,7 @@ export function setupDirectoryHarness() {
       providers: [
         DirectoryService,
         DirectoryRepository,
+        EvaluationScoreSqlProvider,
         {
           provide: getRepositoryToken(Directory),
           useValue: db.dataSource.getRepository(Directory),
