@@ -13,7 +13,7 @@ import {
   CrawlWebsitesResponseDTO,
 } from './dto/crawler-website-response.dto';
 import { plainToInstance } from 'class-transformer';
-import { EventEmitter2 } from 'eventemitter2';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { CrawlerRequestDTO } from './dto/request/cralwer-request.dto';
 import { BaseService } from 'src/common/services/base.service';
 import { SecurityContext } from 'src/core/authorization/SecurityContext';

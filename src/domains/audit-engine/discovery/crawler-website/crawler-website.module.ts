@@ -9,7 +9,6 @@ import { CrawlerWebsite } from './entities/crawler-website.entity';
 import { CrawlerWebsiteRepository } from './crawler-website.repository';
 import { CrawlerWebsiteService } from './crawler-website.service';
 import { CrawlPrivateWorker } from './processors/crawler-private.processor';
-import { WebsitesGateway } from './gateways/crawler.gateway';
 import { WebsiteModule } from 'src/domains/inventory/website/website.module';
 import { PageModule } from 'src/domains/inventory/page/page.module';
 import { IWebsiteScraper } from './types/scraper.interface';
@@ -51,7 +50,6 @@ export const CrawlerWebsiteTableConfigProvider: Provider = {
     CrawlerWebsiteRepository,
     CrawlPublicWorker,
     CrawlPrivateWorker,
-    WebsitesGateway,
 
     {
       provide: IWebsiteScraper,
