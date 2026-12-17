@@ -1,6 +1,6 @@
 import { ExecutionContext, Injectable, CallHandler, NestInterceptor } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { CACHE_OPTIONS_KEY, CacheRuleOptions } from '../decorator/cache-resource.decorator';
+import { CACHE_OPTIONS_KEY, CacheRuleOptions } from '../cache-options';
 import { AppCacheService } from '../cache.service'; // <-- Injetar o teu serviço direto
 import { Observable, of, lastValueFrom } from 'rxjs';
 import * as crypto from 'crypto';
