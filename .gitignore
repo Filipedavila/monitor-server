@@ -20,3 +20,6 @@ architecture-graph.svg
 swagger-spec.json
 .fga.env
 .aider*
+
+# Notas internas de desenvolvimento: todo, memória, resumos e decisões
+/notes/
