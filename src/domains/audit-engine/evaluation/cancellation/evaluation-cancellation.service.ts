@@ -120,7 +120,7 @@ export class EvaluationCancellationService {
       case EvaluationTriggerType.TAGS: {
         const rows = await this.dataSource.query<{ id: number }[]>(
           `SELECT DISTINCT w.id FROM websites w
-           INNER JOIN website_tags wt ON wt.website_id = w.id
+           INNER JOIN v_website_tags wt ON wt.website_id = w.id
            WHERE w.deleted_at IS NULL AND wt.tag_id = ANY($1::int[])`,
           [ids],
         );

@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { GenericContainer, StartedTestContainer, Wait } from 'testcontainers';
 import {
   Column,
@@ -217,6 +219,9 @@ describe('ContextAwareRepository Integration (Testcontainers + Postgres)', () =>
         team_id    INT NOT NULL
       );
     `);
+    await dataSource.query(
+      readFileSync(join(process.cwd(), 'postgres/views/v_user_website_access.sql'), 'utf8'),
+    );
 
     repo = new TestItemRepository(dataSource, logger, config);
     childRepo = new TestChildRepository(dataSource, logger, config);

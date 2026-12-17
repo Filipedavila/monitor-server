@@ -1,5 +1,4 @@
 import {
-  Brackets,
   DataSource,
   QueryRunner,
   Repository,
@@ -18,11 +17,7 @@ import {
   getContextIdByCode,
 } from 'src/domains/inventory/context/context.enum';
 import { SecurityContext } from 'src/core/authentication/interfaces/types';
-import {
-  ContextRuleTablesMap,
-  RepositoryTableConfig,
-  DEFAULT_CONTEXT_METADATA,
-} from './base-context';
+import { ContextRuleTablesMap, RepositoryTableConfig } from './base-context';
 import { chunkArray } from '../utils/utils';
 
 export abstract class ContextAwareRepository<
@@ -48,14 +43,6 @@ export abstract class ContextAwareRepository<
       contextTable: tableConfig.contextTable,
       helperTable: tableConfig.helperTable,
       hasHelperTable: tableConfig.hasHelperTable,
-      teamUserTable: {
-        ...DEFAULT_CONTEXT_METADATA.teamUserTable,
-        ...tableConfig.teamUserTable,
-      },
-      teamWebsiteTable: {
-        ...DEFAULT_CONTEXT_METADATA.teamWebsiteTable,
-        ...tableConfig.teamWebsiteTable,
-      },
     });
   }
 
@@ -160,7 +147,7 @@ export abstract class ContextAwareRepository<
     query: WhereExpressionBuilder,
     securityContext: SecurityContext,
   ): void {
-    const { mainTable, contextTable, teamUserTable, teamWebsiteTable, helperTable } = this.tables;
+    const { mainTable, contextTable, helperTable } = this.tables;
     const contextId = securityContext?.user?.context?.id;
     const userId = securityContext?.user?.id;
 
@@ -183,24 +170,12 @@ export abstract class ContextAwareRepository<
     );
 
     if (contextId !== ADMIN_CONTEXT_ID) {
-      const directAssignment = `EXISTS (
-            SELECT 1 FROM users_websites uw
-            WHERE "${relatedTable.alias}".website_id = uw.website_id
-              AND uw.user_id = :userId
-          )`;
-
       query.andWhere(
-        new Brackets((qb) => {
-          qb.where(directAssignment).orWhere(
-            `EXISTS (
-              SELECT 1 FROM "${teamWebsiteTable.table}" "${teamWebsiteTable.alias}" 
-              INNER JOIN "${teamUserTable.table}" "${teamUserTable.alias}"
-                ON "${teamUserTable.alias}".team_id = "${teamWebsiteTable.alias}".team_id
-              WHERE "${teamWebsiteTable.alias}".website_id = "${relatedTable.alias}".website_id
-                AND "${teamUserTable.alias}".user_id = :userId
-            )`,
-          );
-        }),
+        `EXISTS (
+          SELECT 1 FROM v_user_website_access uwa
+          WHERE uwa.website_id = "${relatedTable.alias}".website_id
+            AND uwa.user_id = :userId
+        )`,
         { userId },
       );
     }

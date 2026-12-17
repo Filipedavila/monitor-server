@@ -77,7 +77,7 @@ export class CrawlerWebsiteRepository extends ContextAwareRepository<
       `
       SELECT id,base_url FROM websites WHERE deleted_at IS NULL AND id IN
       (SELECT website_id FROM 
-      website_tags WHERE tag_id = ANY($1))`,
+      v_website_tags WHERE tag_id = ANY($1))`,
       [tagIds],
     );
 

@@ -256,20 +256,10 @@ export class WebsiteRepository extends ContextAwareRepository<
     if (securityContext.user.role_slug !== RoleSlug.ADMIN) {
       const userId = securityContext.user.id;
       query.andWhere(
-        new Brackets((qb) => {
-          qb.where(
-            `EXISTS (
-              SELECT 1 FROM users_websites uw 
-              WHERE uw.website_id = ${this.alias}.id AND uw.user_id = :userId
-            )`,
-          ).orWhere(
-            `EXISTS (
-              SELECT 1 FROM team_websites tw 
-              JOIN team_member ut ON ut.team_id = tw.team_id 
-              WHERE tw.website_id = ${this.alias}.id AND ut.user_id = :userId
-            )`,
-          );
-        }),
+        `EXISTS (
+          SELECT 1 FROM v_user_website_access uwa
+          WHERE uwa.website_id = ${this.alias}.id AND uwa.user_id = :userId
+        )`,
         { userId },
       );
     }

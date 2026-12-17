@@ -34,6 +34,9 @@ export function setupPostgres() {
     await dataSource.initialize();
     for (const script of [
       'postgres/views/v_directory_websites.sql',
+      'postgres/views/v_user_website_access.sql',
+      'postgres/views/v_website_tags.sql',
+      'postgres/views/v_directory_website.sql',
       'postgres/indexes/case_insensitive_unique.sql',
     ]) {
       await dataSource.query(fs.readFileSync(path.join(root, script), 'utf8'));
