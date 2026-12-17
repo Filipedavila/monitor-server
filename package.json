@@ -26,7 +26,6 @@
     "test:cov": "jest --coverage",
     "test/govUser": "jest gov-user/gov-user.service.spec.ts",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:aStatement": "jest accessibility-statement/page-parser-test.spec.ts",
     "graph": "madge --image graph.png --extensions ts --ts-config tsconfig.json src/main.ts",
     "graph:check": "madge --circular --extensions ts --ts-config tsconfig.json src/main.ts",
     "graph:debug": "npm run graph:check -- --debug",
