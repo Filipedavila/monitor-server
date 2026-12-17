@@ -1,4 +1,6 @@
 import { ConfigService } from '@nestjs/config';
+import { AssignmentsPort } from 'src/domains/identity/ports/assignments.port';
+import { AssignmentsAdapter } from 'src/domains/allocations/relations/assignments/assignments.adapter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 
@@ -36,6 +38,7 @@ export function setupUserHarness() {
       providers: [
         UserService,
         UserRepository,
+        { provide: AssignmentsPort, useClass: AssignmentsAdapter },
         RoleService,
         OutboxService,
         { provide: getRepositoryToken(User), useValue: db.dataSource.getRepository(User) },

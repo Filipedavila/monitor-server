@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BaseTransactionalRepository } from '@common/repositories/base-transactional.repository';
@@ -11,7 +11,7 @@ import { OutboxService } from 'src/core/outbox/outbox.service';
 import { FGA_RESOURCE } from 'src/core/authorization/types/fga.types';
 import { AuthorizationEvent } from 'src/core/authorization/queue/payload.types';
 import { AUTHORIZATION_ACTION } from 'src/core/authorization/registry/registry.keys';
-import { detachOrphanWebsitesFromMonitorContext } from 'src/domains/allocations/relations/website-monitor-context.sync';
+import { AssignmentsPort } from '../../ports/assignments.port';
 
 export interface TeamFilter extends BaseFilter, Pick<Team, 'id' | 'teamName'> {
   id: number;
@@ -40,6 +40,7 @@ export class TeamRepository extends BaseTransactionalRepository<
     protected readonly logger: AppLoggerService,
     protected readonly configService: ConfigService,
     protected readonly outboxService: OutboxService,
+    @Inject(AssignmentsPort) private readonly assignments: AssignmentsPort,
   ) {
     super(ormRepo, logger, configService);
     this.logger.setContext(TeamRepository.name);
@@ -101,23 +102,14 @@ export class TeamRepository extends BaseTransactionalRepository<
       if (!team) {
         throw new NotFoundException(`Team with id ${id} not found.`);
       }
-      const usersTeamRaw: Array<{ user_id: number }> = await manager.query(
-        `SELECT user_id FROM team_member WHERE team_id = $1`,
-        [id],
-      );
-      const websitesTeamRaw: Array<{ website_id: number }> = await manager.query(
-        `SELECT website_id FROM team_websites WHERE team_id = $1`,
-        [id],
-      );
-      const websiteIds = websitesTeamRaw.map((row) => row.website_id);
-      const userIds = usersTeamRaw.map((user) => user.user_id);
+      const { userIds, websiteIds } = await this.assignments.teamAssignments(manager, id);
       const updateResult = await queryRunner.manager.delete(Team, id);
       if (updateResult.affected === 0) {
         throw new Error(`Team with id ${id} not found.`);
       }
 
       // The delete cascaded to team_websites, so orphans can now be detected.
-      await detachOrphanWebsitesFromMonitorContext(manager, websiteIds);
+      await this.assignments.afterTeamDeleted(manager, websiteIds);
 
       await this.outboxService.putInOutbox(queryRunner.manager, {
         aggregateType: FGA_RESOURCE.TEAM,

@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { AssignmentsPort } from '../../ports/assignments.port';
 import {
   EntityManager,
   FindOptionsWhere,
@@ -21,9 +22,6 @@ import { OutboxService } from 'src/core/outbox/outbox.service';
 import { FGA_RESOURCE } from 'src/core/authorization/types/fga.types';
 import { AuthorizationEvent } from 'src/core/authorization/queue/payload.types';
 import { AUTHORIZATION_ACTION } from 'src/core/authorization/registry/registry.keys';
-import { TeamMembers } from 'src/domains/allocations/relations/team-members/team-members.entity';
-import { UserWebsite } from 'src/domains/allocations/relations/user-websites/user-websites.entity';
-import { detachOrphanWebsitesFromMonitorContext } from 'src/domains/allocations/relations/website-monitor-context.sync';
 
 export interface UserFilter extends BaseFilter, Pick<User, 'id' | 'username'> {
   id: number;
@@ -57,6 +55,7 @@ export class UserRepository extends BaseTransactionalRepository<User, UserFilter
     protected readonly logger: AppLoggerService,
     protected readonly configService: ConfigService,
     protected readonly outboxService: OutboxService,
+    @Inject(AssignmentsPort) private readonly assignments: AssignmentsPort,
   ) {
     super(ormRepo, logger, configService);
     this.logger.setContext(UserRepository.name);
@@ -277,19 +276,7 @@ export class UserRepository extends BaseTransactionalRepository<User, UserFilter
         .setLock('pessimistic_write')
         .getOne();
 
-      const assignments = await manager.find(UserWebsite, {
-        where: { userId },
-        select: ['websiteId'],
-      });
-
-      await manager.delete(UserWebsite, { userId });
-      await manager.delete(TeamMembers, { userId });
-
-      // Websites (and their pages) with no user nor team left leave the MONITOR context
-      await detachOrphanWebsitesFromMonitorContext(
-        manager,
-        assignments.map((a) => a.websiteId),
-      );
+      await this.assignments.removeUserAssignments(manager, userId);
 
       await manager.update(
         User,

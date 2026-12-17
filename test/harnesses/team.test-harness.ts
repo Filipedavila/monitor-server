@@ -1,4 +1,6 @@
 import { ConfigService } from '@nestjs/config';
+import { AssignmentsPort } from 'src/domains/identity/ports/assignments.port';
+import { AssignmentsAdapter } from 'src/domains/allocations/relations/assignments/assignments.adapter';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 
@@ -27,6 +29,7 @@ export function setupTeamHarness() {
       providers: [
         TeamService,
         TeamRepository,
+        { provide: AssignmentsPort, useClass: AssignmentsAdapter },
         OutboxService,
         { provide: getRepositoryToken(Team), useValue: db.dataSource.getRepository(Team) },
         { provide: AppLoggerService, useValue: { setContext: jest.fn(), error: jest.fn() } },

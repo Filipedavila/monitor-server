@@ -5,6 +5,7 @@ import { User } from 'src/domains/identity/user/user.entity';
 import { UserRepository } from 'src/domains/identity/user/repositories/user.repository';
 import { Team } from 'src/domains/identity/team/team.entity';
 import { TeamRepository } from 'src/domains/identity/team/repository/team.repository';
+import { AssignmentsAdapter } from './assignments/assignments.adapter';
 import { MONITOR_ID, setupMonitorContextHarness } from './website-monitor-context.test-harness';
 
 describe('MONITOR context on user/team deletion', () => {
@@ -19,6 +20,7 @@ describe('MONITOR context on user/team deletion', () => {
       logger,
       config,
       h.outbox as unknown as OutboxService,
+      new AssignmentsAdapter(),
     );
   const teamRepository = () =>
     new TeamRepository(
@@ -26,6 +28,7 @@ describe('MONITOR context on user/team deletion', () => {
       logger,
       config,
       h.outbox as unknown as OutboxService,
+      new AssignmentsAdapter(),
     );
 
   /** Two websites in MONITOR with one observatory page each. */
