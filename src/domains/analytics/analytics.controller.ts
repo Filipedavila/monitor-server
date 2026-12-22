@@ -18,7 +18,7 @@ import { ExportAnalyticsDto } from './dto/export-analytics.dto';
 import { Readable } from 'stream';
 import { AppCountersDto } from './dto/app-counter.dto';
 import { Protected } from 'src/core/authorization/decorators/protected.decorator';
-import { GlobalMetricsResponse } from './types/admin-dashboard.types';
+import { GlobalMetricsResponse, MonitorMetricsResponse } from './types/admin-dashboard.types';
 import { WEBSITE_VIEWER } from 'src/core/authorization/policies/website.policies';
 
 @AnalyticsDocs.controller()
@@ -51,16 +51,26 @@ export class AnalyticsController {
   @AnalyticsDocs.getWebsiteMetrics()
   @HttpCode(HttpStatus.OK)
   @Protected({
-    roles: [RoleSlug.ADMIN, RoleSlug.MONITOR],
-    fga: [
-      AMS_ROLE_VIEWER,
-      WEBSITE_VIEWER,
-    ],
+    roles: [RoleSlug.ADMIN],
+    fga: AMS_ROLE_VIEWER,
   })
   async getWebsiteMetrics(
     @Param('websiteId', ParseIntPipe) websiteId: number,
   ): Promise<GlobalMetricsResponse> {
     return this.analyticsService.getGlobalWebsite(websiteId);
+  }
+
+  @Get('monitor/website/:websiteId')
+  @AnalyticsDocs.getMonitorWebsiteMetrics()
+  @HttpCode(HttpStatus.OK)
+  @Protected({
+    roles: [RoleSlug.MONITOR],
+    fga: WEBSITE_VIEWER,
+  })
+  async getMonitorWebsiteMetrics(
+    @Param('websiteId', ParseIntPipe) websiteId: number,
+  ): Promise<MonitorMetricsResponse> {
+    return this.analyticsService.getMonitorWebsite(websiteId);
   }
 
   @Get('institution/:institutionId')

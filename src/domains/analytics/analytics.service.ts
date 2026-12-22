@@ -6,9 +6,7 @@ import {
   WebsiteAuditReport,
   WebsiteRankingDetailed,
 } from './types';
-import {
-  GlobalMetricsResponse,
-} from './types/admin-dashboard.types';
+import { GlobalMetricsResponse, MonitorMetricsResponse } from './types/admin-dashboard.types';
 import { ExportService } from './services/export.service';
 import { AppCountersDto } from './dto/app-counter.dto';
 import { ExportExecutionContext } from './queries/type';
@@ -46,6 +44,15 @@ export class AnalyticsService {
       ams,
       observatory,
     };
+  }
+
+  async getMonitorWebsite(websiteId: number): Promise<MonitorMetricsResponse> {
+    const monitor = await this.analyticRepository.getGlobalAnalytics({
+      context: 'monitor',
+      websiteId,
+    });
+
+    return { monitor };
   }
 
   async getGlobalDirectory(directoryId: number): Promise<GlobalMetricsResponse> {

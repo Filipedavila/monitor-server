@@ -8,6 +8,7 @@ import {
   ApiQuery,
   ApiProduces,
   ApiOkResponse,
+  ApiBadRequestResponse,
   ApiUnauthorizedResponse,
   ApiForbiddenResponse,
   ApiInternalServerErrorResponse,
@@ -17,7 +18,7 @@ import {
 import { AppCountersDto } from './dto/app-counter.dto';
 import { GlobalMetricsDto } from './dto/global.dto';
 import { ScopeAnalyticsResponseDto } from './dto/directory.dto';
-import { ExportAnalyticsDto } from './dto/export-analytics.dto';
+import { ExportFormat, ExportResource } from './queries/type';
 
 export const AnalyticsDocs = {
   /* ============================================================
@@ -109,6 +110,28 @@ export const AnalyticsDocs = {
         description: 'Website metrics retrieved successfully.',
         type: ScopeAnalyticsResponseDto,
       }),
+    ),
+
+  /* ============================================================
+   * GET /analytics/monitor/website/:websiteId
+   * ============================================================ */
+  getMonitorWebsiteMetrics: () =>
+    applyDecorators(
+      ApiOperation({
+        summary: 'Get aggregated metrics for a website of the Monitor',
+        description:
+          'Same metrics as `GET /analytics/website/:websiteId`, computed over the latest ' +
+          'evaluation of each page of the website in the Monitor, as of the request. ' +
+          'The response has a single key, `monitor`.',
+      }),
+      ApiParam({
+        name: 'websiteId',
+        type: Number,
+        required: true,
+        example: 305,
+        description: 'Numeric ID of the website.',
+      }),
+      ApiOkResponse({ description: 'Website metrics retrieved successfully.' }),
     ),
 
   /* ============================================================
@@ -231,37 +254,62 @@ export const AnalyticsDocs = {
     ),
 
   /* ============================================================
-   * GET /analytics/exports/:resource
+   * GET /analytics/exports
    * ============================================================ */
   exportAnalytics: () =>
     applyDecorators(
       ApiOperation({
         summary: 'Export analytics report',
         description:
-          'Streams an analytics report for the requested `resource` in the requested `format`. ' +
-          'The response is a streamed binary file with `Transfer-Encoding: chunked` and caching disabled.',
+          'Streams the latest evaluation of each page of the requested `resource`, in the requested `format`. ' +
+          '`ams` exports every AMS page and `observatory` only the pages of the Observatory. ' +
+          '`directory`, `tag`, `institution` and `website` export the AMS pages of that resource, and ' +
+          '`latest-pages-evaluation` the latest evaluation of one page: they all need `entityId`. ' +
+          'The response is a streamed file with `Transfer-Encoding: chunked` and caching disabled.',
       }),
-
-      ApiProduces('text/csv', 'application/ndjson', 'application/vnd.apache.parquet'),
+      ApiQuery({
+        name: 'resource',
+        enum: ExportResource,
+        required: true,
+        example: ExportResource.DIRECTORY,
+        description: 'What to export.',
+      }),
+      ApiQuery({
+        name: 'format',
+        enum: ExportFormat,
+        required: true,
+        example: ExportFormat.CSV,
+        description: 'File format: `csv`, `json` (newline-delimited) or `parquet`.',
+      }),
+      ApiQuery({
+        name: 'entityId',
+        type: Number,
+        required: false,
+        example: 410,
+        description:
+          'Id of the directory, tag, institution, website or page. Required for every resource except `ams` and `observatory`.',
+      }),
+      ApiProduces('text/csv', 'application/x-ndjson', 'application/vnd.apache.parquet'),
       ApiOkResponse({
         description: 'Streamed analytics file.',
         content: {
           'text/csv': {
             schema: { type: 'string', format: 'binary' },
           },
-          'application/pdf': {
+          'application/x-ndjson': {
             schema: { type: 'string', format: 'binary' },
           },
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': {
+          'application/vnd.apache.parquet': {
             schema: { type: 'string', format: 'binary' },
           },
         },
         headers: {
           'Content-Disposition': {
-            description: 'Suggested filename for the download.',
+            description:
+              'Suggested filename for the download: `<resource>-export-<date>.<extension>`.',
             schema: {
               type: 'string',
-              example: 'attachment; filename="analytics-global-2025-02-01.csv"',
+              example: 'attachment; filename="directory-export-2026-12-22.csv"',
             },
           },
           'Transfer-Encoding': {
@@ -276,6 +324,10 @@ export const AnalyticsDocs = {
             },
           },
         },
+      }),
+      ApiBadRequestResponse({
+        description:
+          'Unknown `resource` or `format`, or `entityId` missing for a resource that needs it.',
       }),
     ),
 };

@@ -52,6 +52,10 @@ export interface GlobalMetricsResponse {
   observatory: GlobalMetrics;
 }
 
+export interface MonitorMetricsResponse {
+  monitor: GlobalMetrics;
+}
+
 export interface GlobalMetrics {
   score: number;
   recentPageDate: string;
