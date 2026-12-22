@@ -1,0 +1,51 @@
+graph TD
+    %% Dependencies: an arrow means "imports", and its label says what. Checked by `npm run arch:check`.
+    %% Red arrows are SQL across contexts, which the checker cannot see.
+    %% core/ and common/ are left out: every context uses them.
+
+    subgraph Core
+        Audit["Audit Engine<br/><small>audit-engine/</small>"]
+        Compliance["Compliance<br/><small>compliance/</small>"]
+    end
+
+    subgraph Supporting
+        Inventory["Inventory<br/><small>inventory/</small>"]
+    end
+
+    subgraph Generic
+        Identity["Identity<br/><small>identity/</small>"]
+        Allocations["Allocations<br/><small>allocations/</small>"]
+    end
+
+    Analytics["Analytics<br/><small>analytics/</small>"]
+    Integrations["integrations/<br/><small>api-selo</small>"]
+
+    Audit -->|websites, pages| Inventory
+    Audit -->|statements| Compliance
+    Compliance -->|websites| Inventory
+    Allocations -->|websites, tags, directories| Inventory
+    Allocations -->|users, teams| Identity
+    Audit -.->|createdBy| Identity
+    Compliance -.->|createdBy| Identity
+    Inventory -.->|createdBy| Identity
+    Integrations -->|stamps| Compliance
+    Integrations -->|analytics| Analytics
+    Integrations -.->|SQL reads| Inventory
+
+    Inventory -. "SQL: evaluations, crawlers" .-> Audit
+    Inventory -. "SQL: assignments" .-> Allocations
+    Identity -. "SQL: assignment counts" .-> Allocations
+
+    classDef core fill:#fde2c8,stroke:#c2410c,color:#111;
+    classDef supporting fill:#dbeafe,stroke:#1d4ed8,color:#111;
+    classDef generic fill:#e5e7eb,stroke:#4b5563,color:#111;
+    classDef shared fill:#f3f4f6,stroke:#9ca3af,color:#111,stroke-dasharray:4 3;
+    classDef readside fill:#dcfce7,stroke:#15803d,color:#111;
+
+    class Audit,Compliance core;
+    class Inventory supporting;
+    class Identity,Allocations generic;
+    class Analytics readside;
+    class Integrations shared;
+
+    linkStyle 11,12,13 stroke:#dc2626,stroke-width:2px

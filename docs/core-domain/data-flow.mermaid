@@ -1,0 +1,29 @@
+graph LR
+    %% Data flow. An arrow means "sends data to", not "imports".
+
+    Inventory["Inventory"]
+    Audit["Audit Engine"]
+    Compliance["Compliance"]
+    Identity["Identity"]
+    Allocations["Allocations"]
+    Worker["monitor-evaluations<br/><small>worker</small>"]
+    ClickHouse[("ClickHouse")]
+    Analytics["Analytics"]
+    FGA["OpenFGA"]
+
+    Inventory -->|seed URLs, scopes| Audit
+    Audit -->|discovered pages| Inventory
+    Audit -->|page_status, direct SQL write| Inventory
+    Audit -->|evaluate-page jobs, BullMQ| Worker
+    Worker -->|evaluation results| Audit
+    Audit -->|evaluation results| Compliance
+    Audit -->|evaluation facts| ClickHouse
+    ClickHouse -->|read models| Analytics
+
+    Identity -->|users, teams| Allocations
+    Inventory -->|websites, tags| Allocations
+    Identity -->|authorization events, outbox| FGA
+    Allocations -->|authorization events, outbox| FGA
+    Inventory -->|authorization events, outbox| FGA
+
+    linkStyle 2 stroke:#dc2626,stroke-width:2px
