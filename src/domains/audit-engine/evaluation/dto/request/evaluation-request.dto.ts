@@ -1,9 +1,9 @@
-import { IsArray, IsEnum, IsNotEmpty, IsOptional, ValidateNested } from "class-validator";
-import { EvaluationFilterDTO } from "./evaluation-filter.dto";
-import { EvaluationSortDTO } from "./evaluation-sort.dto";
-import {  Type } from "class-transformer";
-import { ContextEnum } from "src/domains/inventory/context/context.enum";
-import { BasePaginationDTO } from "src/common/dto/request/base-pagination.dto";
+import { IsArray, IsEnum, IsNotEmpty, IsOptional, ValidateNested } from 'class-validator';
+import { EvaluationFilterDTO } from './evaluation-filter.dto';
+import { EvaluationSortDTO } from './evaluation-sort.dto';
+import { Type } from 'class-transformer';
+import { ContextEnum } from 'src/domains/inventory/context/context.enum';
+import { BasePaginationDTO } from 'src/common/dto/request/base-pagination.dto';
 
 //1?filters[pageId]=1&sorts[createdAt]=DESC&sorts[updatedAt]=DESC&pagination[limit]=5&pagination[page]=1
 export class EvaluationQueryDTO {
@@ -14,7 +14,7 @@ export class EvaluationQueryDTO {
 
   @IsOptional()
   @ValidateNested()
-  @Type(() => EvaluationSortDTO) 
+  @Type(() => EvaluationSortDTO)
   sorts: EvaluationSortDTO;
 
   @IsOptional()
@@ -22,8 +22,8 @@ export class EvaluationQueryDTO {
   @Type(() => BasePaginationDTO)
   pagination: BasePaginationDTO;
 
-  @IsOptional(  )
-  @IsArray({message: "Contexts must be an array"})
-  @IsEnum(ContextEnum, { each: true, message: "Each context must be a valid Context Enum value." })
+  @IsOptional()
+  @IsArray({ message: 'Contexts must be an array' })
+  @IsEnum(ContextEnum, { each: true, message: 'Each context must be a valid Context Enum value.' })
   contexts?: ContextEnum[];
 }

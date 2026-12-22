@@ -102,7 +102,10 @@ export const EvaluationDocs = {
         status: 201,
         description: 'Evaluation triggered successfully',
       }),
-      ApiResponse({ status: 400, description: 'Unknown triggerType, or targetIds missing or invalid' }),
+      ApiResponse({
+        status: 400,
+        description: 'Unknown triggerType, or targetIds missing or invalid',
+      }),
     ),
 
   deleteEvaluation: () =>

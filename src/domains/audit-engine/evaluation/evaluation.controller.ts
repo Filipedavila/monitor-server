@@ -175,6 +175,11 @@ export class EvaluationController {
   ): Promise<void> {
     const securityContext = { user: user };
 
-    await this.evaluationService.deleteFrozenEvaluation(websiteId, pageId, evaluationId, securityContext);
+    await this.evaluationService.deleteFrozenEvaluation(
+      websiteId,
+      pageId,
+      evaluationId,
+      securityContext,
+    );
   }
 }

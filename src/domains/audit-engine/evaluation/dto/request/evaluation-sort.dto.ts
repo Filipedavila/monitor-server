@@ -3,10 +3,8 @@ import { Evaluation } from '../../entities/evaluation.entity';
 import { IsSortOrder } from 'src/common/decorators/is-sort-order.decorator';
 import { SortCriteria } from 'src/common/interfaces/types';
 
-
-
 type TargetKeys = keyof Pick<
-  Evaluation, 
+  Evaluation,
   'pageId' | 'pageTitle' | 'score' | 'A' | 'AA' | 'AAA' | 'tagCount' | 'createdAt' | 'updatedAt'
 >;
 
@@ -15,7 +13,6 @@ type EvaluationSortContract = {
 };
 
 export class EvaluationSortDTO implements EvaluationSortContract {
-  
   @IsOptional()
   @IsSortOrder()
   pageId: SortCriteria;
@@ -23,27 +20,27 @@ export class EvaluationSortDTO implements EvaluationSortContract {
   @IsOptional()
   @IsSortOrder()
   pageTitle: SortCriteria;
-  
+
   @IsOptional()
   @IsSortOrder()
   score: SortCriteria;
-  
+
   @IsOptional()
   @IsSortOrder()
   A: SortCriteria;
-  
+
   @IsOptional()
   @IsSortOrder()
   AA: SortCriteria;
-  
+
   @IsOptional()
   @IsSortOrder()
   AAA: SortCriteria;
-  
+
   @IsOptional()
   @IsSortOrder()
   contexts: SortCriteria;
-  
+
   @IsOptional()
   @IsSortOrder()
   tagCount: SortCriteria;
@@ -55,6 +52,4 @@ export class EvaluationSortDTO implements EvaluationSortContract {
   @IsOptional()
   @IsSortOrder()
   updatedAt: SortCriteria;
-
-    
 }
