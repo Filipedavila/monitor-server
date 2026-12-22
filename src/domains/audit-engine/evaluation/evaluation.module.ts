@@ -45,7 +45,9 @@ import { EvaluationRegistry } from './registry/evaluation.registry';
 import { EvaluationDeleteWorker } from './queue/processors/evaluation-delete.queue';
 import { EvaluationRollbackWorker } from './queue/processors/evaluation-rollback.queue';
 import { QuarterClosureService } from './closure/quarter-closure.service';
+import { MonitorCleanupService } from './closure/monitor-cleanup.service';
 import { QuarterlyEvaluationService, QuarterReportService } from './cron/evaluation.cron';
+import { MonitorCleanupTask } from './cron/monitor-cleanup.cron';
 import { EvaluationsQuarterClosure } from './entities/evaluations-quarter.entity';
 
 export const EvaluationTableConfigProvider: Provider = {
@@ -97,7 +99,9 @@ export const EvaluationTableConfigProvider: Provider = {
     EvaluationDeleteWorker,
     EvaluationRollbackWorker,
     QuarterClosureService,
+    MonitorCleanupService,
     QuarterReportService,
+    MonitorCleanupTask,
     QuarterlyEvaluationService,
     PublicPageExtractorProcessor,
     PrivatePageExtractorProcessor,

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import Joi from 'joi';
+import { monitorCleanupConfigSchema } from './monitor-cleanup.config';
 import { quarterlyConfigSchema } from './quarterly.config';
 
 @Module({
@@ -41,6 +42,7 @@ import { quarterlyConfigSchema } from './quarterly.config';
         RATE_LIMIT_LIMIT: Joi.number().integer().min(1).empty('').default(100),
 
         ...quarterlyConfigSchema,
+        ...monitorCleanupConfigSchema,
       }),
     }),
   ],
