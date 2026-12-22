@@ -13,8 +13,8 @@ import {
 import { EvaluationRepository } from '../evaluation.repository';
 import {
   IDS,
-  MARK_AS_MIGRATED_QUERY,
-  MIGRATE_EVALUATIONS_QUERY,
+  markAsMigratedQuery,
+  migrateEvaluationsQuery,
 } from '../queries/quarter-closure.queries';
 
 /** Parser limit, in bytes: room for millions of ids. The default is 256 KiB. */
@@ -149,8 +149,8 @@ export class QuarterClosureService {
   private async migrate(ids: number[]): Promise<void> {
     if (ids.length === 0) return;
 
-    await this.clickHouse.command(withIds(MIGRATE_EVALUATIONS_QUERY, ids));
-    await this.clickHouse.command(withIds(MARK_AS_MIGRATED_QUERY, ids));
+    await this.clickHouse.command(withIds(migrateEvaluationsQuery('ams'), ids));
+    await this.clickHouse.command(withIds(markAsMigratedQuery('ams'), ids));
   }
 
   private async remove(manager: DataSource['manager'], obsolete: Candidate[]): Promise<void> {

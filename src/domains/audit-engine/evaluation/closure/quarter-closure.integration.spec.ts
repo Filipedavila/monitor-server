@@ -111,6 +111,7 @@ describe('Quarter closure (Postgres + ClickHouse)', () => {
         table: 'evaluations_temp',
         format: 'JSONEachRow',
         values: ['rule-a', 'rule-b'].map((rule_id) => ({
+          context: 'ams',
           evaluation_id: id,
           directories_ids: [],
           institution_id: 1,
@@ -121,6 +122,7 @@ describe('Quarter closure (Postgres + ClickHouse)', () => {
           rule_id,
           count: 1,
           rule_result: 'failed',
+          ruleset_version: '2.0.0',
         })),
       });
     }
@@ -174,6 +176,20 @@ describe('Quarter closure (Postgres + ClickHouse)', () => {
       evaluationsProcessed: 2,
       finishedAt: expect.any(Date),
     });
+  });
+
+  it('keeps the ruleset version of what it migrates', async () => {
+    const page = await newPage();
+    await newEvaluation(page, '2026-02-10T00:00:00Z');
+
+    await close();
+
+    const versions = (table: string, where: string) =>
+      rows<{ v: string }>(`SELECT DISTINCT ruleset_version AS v FROM ${table} ${where}`);
+    expect(await versions('evaluations', '')).toEqual([{ v: '2.0.0' }]);
+    expect(await versions('evaluations_temp FINAL', 'WHERE is_migrated = 1')).toEqual([
+      { v: '2.0.0' },
+    ]);
   });
 
   it('does not touch anything from 00:00 (Lisbon) of the new quarter on', async () => {
@@ -251,8 +267,8 @@ describe('Quarter closure (Postgres + ClickHouse)', () => {
       [AMS],
     );
     await clickHouse.command({
-      query: `INSERT INTO evaluations_temp (evaluation_id, page_id, evaluation_date, rule_id)
-        SELECT e + 1, 1, toDateTime('2026-02-01 00:00:00'), concat('rule-', toString(r))
+      query: `INSERT INTO evaluations_temp (context, evaluation_id, page_id, evaluation_date, rule_id)
+        SELECT 'ams', e + 1, 1, toDateTime('2026-02-01 00:00:00'), concat('rule-', toString(r))
         FROM (SELECT number AS e FROM numbers(${total})) AS a
         CROSS JOIN (SELECT number AS r FROM numbers(5)) AS b`,
     });

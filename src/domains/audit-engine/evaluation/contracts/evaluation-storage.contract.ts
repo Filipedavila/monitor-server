@@ -8,9 +8,14 @@ export interface EvaluationStoragePayload {
   conformance: any;
 }
 
+export type EvaluationReadIdentifier = EvaluationIdentifier & { contextId: number };
+
 export interface EvaluationStorage {
-  getStream(evaluationId: EvaluationIdentifier, fileType: EvaluationFileType): Promise<ReadStream>;
-  exists(evaluationId: EvaluationIdentifier): Promise<boolean>;
+  getStream(
+    evaluationId: EvaluationReadIdentifier,
+    fileType: EvaluationFileType,
+  ): Promise<ReadStream>;
+  exists(evaluationId: EvaluationReadIdentifier): Promise<boolean>;
   delete(evaluationId: EvaluationIdentifier, storageKeys: string[]): Promise<void>;
 }
 

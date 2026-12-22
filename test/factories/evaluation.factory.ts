@@ -37,8 +37,9 @@ export function buildEvaluationArtifact(
   overrides: Partial<EvaluationArtifact> = {},
 ): Partial<EvaluationArtifact> {
   return {
+    contextId: 1,
     artifactType: 'html',
-    storageKey: `artifacts/${nextSequence()}.html`,
+    storageKey: `evaluations/ams/${nextSequence()}.html`,
     fileSize: 1,
     mimeType: 'text/html',
     ...overrides,

@@ -72,17 +72,38 @@ describe('Evaluation removal (Postgres)', () => {
     );
 
   it('deletes the files and the analytics data of the removed evaluation only', async () => {
-    const evaluation = await newEvaluation({}, ['a.html', 'a.json']);
-    await newEvaluation({}, ['kept.html']);
+    const evaluation = await newEvaluation({}, [
+      'evaluations/ams/a.html',
+      'evaluations/ams/a.json',
+    ]);
+    await newEvaluation({}, ['evaluations/ams/kept.html']);
 
     await repository().deleteEvaluation(evaluation, 1);
     await consume();
 
-    expect(deletedKeys().sort()).toEqual(['a.html', 'a.json']);
+    expect(deletedKeys().sort()).toEqual(['evaluations/ams/a.html', 'evaluations/ams/a.json']);
     expect(clickHouse.command).toHaveBeenCalledWith(
       expect.objectContaining({ query_params: { evaluationId: evaluation.id } }),
     );
     expect(await db.dataSource.getRepository(EvaluationArtifact).count()).toBe(1);
+  });
+
+  it('queues the context of the removal, so that its analytics tables are the ones cleared', async () => {
+    const evaluation = await newEvaluation({}, ['evaluations/monitor/a.html']);
+
+    await repository().deleteEvaluation(evaluation, 1, 2);
+
+    const [event] = await db.dataSource.getRepository(Outbox).find();
+    expect(event.payload).toMatchObject({ resourceId: evaluation.id, contextId: 2 });
+  });
+
+  it('queues no context when none is given: the AMS tables', async () => {
+    const evaluation = await newEvaluation({}, ['evaluations/ams/a.html']);
+
+    await repository().deleteEvaluation(evaluation, 1);
+
+    const [event] = await db.dataSource.getRepository(Outbox).find();
+    expect(event.payload.contextId).toBeUndefined();
   });
 
   it('removes an evaluation without date or files', async () => {
@@ -97,7 +118,7 @@ describe('Evaluation removal (Postgres)', () => {
   });
 
   it('keeps the evaluation and reports the error when the event cannot be queued', async () => {
-    const evaluation = await newEvaluation({}, ['a.html']);
+    const evaluation = await newEvaluation({}, ['evaluations/ams/a.html']);
     const failing = { putInOutbox: () => Promise.reject(new Error('down')) };
 
     await expect(
@@ -109,8 +130,8 @@ describe('Evaluation removal (Postgres)', () => {
   });
 
   it('fails the job when S3 refuses a file, so that it is retried', async () => {
-    const evaluation = await newEvaluation({}, ['a.html']);
-    s3.send.mockResolvedValue({ Errors: [{ Key: 'a.html' }] });
+    const evaluation = await newEvaluation({}, ['evaluations/ams/a.html']);
+    s3.send.mockResolvedValue({ Errors: [{ Key: 'evaluations/ams/a.html' }] });
 
     await repository().deleteEvaluation(evaluation, 1);
 

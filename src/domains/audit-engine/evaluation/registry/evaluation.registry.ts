@@ -8,12 +8,13 @@ import { ACTION_REGISTRY } from './registry.keys';
 import { CLICKHOUSE_CLIENT } from 'src/core/clickhouse/clickhouse.constants';
 import { ClickHouseClient } from '@clickhouse/client';
 import {
-  EVALUATION_DELETE_QUERY,
-  FROZEN_EVALUATION_DELETE_QUERIES,
+  evaluationDeleteQuery,
+  frozenEvaluationDeleteQueries,
 } from '../queries/evaluation-delete.queries';
 import { EvaluationStorage } from '../contracts/evaluation-storage.contract';
 import { QuarterClosureService } from '../closure/quarter-closure.service';
-import type { EvaluationIdentifier } from '../types';
+import type { AnalyticsContext, EvaluationIdentifier } from '../types';
+import { ContextEnum, getContextIdByCode } from 'src/domains/inventory/context/context.enum';
 @Injectable()
 export class EvaluationRegistry {
   constructor(
@@ -37,19 +38,21 @@ export class EvaluationRegistry {
       };
       await this.evaluationStore.delete(evaluationIdentifier, payload.storageKeys);
       // delete from ClickHouse related to the evaluation
+      const context: AnalyticsContext =
+        payload.contextId === getContextIdByCode(ContextEnum.MONITOR) ? 'monitor' : 'ams';
       if (payload.frozen) {
         const query_params = {
           evaluationId: payload.resourceId,
           websiteId: payload.websiteId,
           pageId: payload.pageId,
         };
-        for (const query of FROZEN_EVALUATION_DELETE_QUERIES) {
+        for (const query of frozenEvaluationDeleteQueries(context)) {
           await this.clickHouseClient.command({ query, query_params });
         }
         return;
       }
       await this.clickHouseClient.command({
-        query: EVALUATION_DELETE_QUERY,
+        query: evaluationDeleteQuery(context),
         query_params: {
           evaluationId: payload.resourceId,
         },

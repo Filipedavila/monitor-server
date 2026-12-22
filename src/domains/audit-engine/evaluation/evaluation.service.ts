@@ -94,6 +94,7 @@ export class EvaluationService {
         websiteId,
         pageId: evaluation.pageId,
         evaluationDate: evaluation.evaluationDate!.toString(),
+        contextId: securityContext.user.context.id,
       },
       'nodes',
     );
@@ -118,6 +119,7 @@ export class EvaluationService {
         websiteId,
         pageId: evaluation.pageId,
         evaluationDate: evaluation.evaluationDate!.toString(),
+        contextId: securityContext.user.context.id,
       },
       'html',
     );
@@ -143,7 +145,11 @@ export class EvaluationService {
       throw new BadRequestException('Cannot delete a frozen evaluation.');
     }
 
-    await this.evaluationRepository.deleteEvaluation(evaluation, websiteId);
+    await this.evaluationRepository.deleteEvaluation(
+      evaluation,
+      websiteId,
+      securityContext.user.context.id,
+    );
   }
 
   public async deleteFrozenEvaluation(
@@ -166,6 +172,10 @@ export class EvaluationService {
       throw new BadRequestException('Evaluation is not frozen.');
     }
 
-    await this.evaluationRepository.deleteEvaluation(evaluation, websiteId);
+    await this.evaluationRepository.deleteEvaluation(
+      evaluation,
+      websiteId,
+      securityContext.user.context.id,
+    );
   }
 }

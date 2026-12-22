@@ -63,11 +63,12 @@ describe('Evaluation analytics removal (ClickHouse)', () => {
     }
   });
 
-  const insert = (table: string, id: number, pageId: number, date: string) =>
+  const insert = (table: string, id: number, pageId: number, date: string, context = 'ams') =>
     clickHouse.insert({
       table,
       values: [
         {
+          context,
           evaluation_id: id,
           directories_ids: [],
           institution_id: 1,
@@ -83,23 +84,23 @@ describe('Evaluation analytics removal (ClickHouse)', () => {
       format: 'JSONEachRow',
     });
 
-  const ids = async (table: string) => {
+  const ids = async (table: string, context = 'ams') => {
     const result = await clickHouse.query({
-      query: `SELECT evaluation_id AS id FROM ${table} ORDER BY id`,
+      query: `SELECT evaluation_id AS id FROM ${table} WHERE context = '${context}' ORDER BY id`,
       format: 'JSONEachRow',
     });
     return (await result.json<{ id: number }>()).map((row) => row.id);
   };
-  const latest = async () => {
+  const latest = async (context = 'ams') => {
     const result = await clickHouse.query({
       query: `SELECT page_id, evaluation_id, a_error_count, total_error_count
-        FROM latest_page_evaluations FINAL ORDER BY page_id`,
+        FROM latest_page_evaluations FINAL WHERE context = '${context}' ORDER BY page_id`,
       format: 'JSONEachRow',
     });
     return result.json();
   };
 
-  const removeFrozen = (id: number, pageId: number) =>
+  const removeFrozen = (id: number, pageId: number, contextId?: number) =>
     new EvaluationRegistry(clickHouse, { delete: jest.fn() } as never, {} as never).execute(
       ACTION_REGISTRY.EVALUATION_DELETE,
       {
@@ -111,6 +112,7 @@ describe('Evaluation analytics removal (ClickHouse)', () => {
         evaluationDate: '',
         storageKeys: [],
         frozen: true,
+        contextId,
       },
     );
 
@@ -173,5 +175,40 @@ describe('Evaluation analytics removal (ClickHouse)', () => {
 
     expect(await ids('evaluations_temp')).toEqual([6]);
     expect(deadLetters.add).not.toHaveBeenCalled();
+  });
+
+  describe('Monitor (context 2)', () => {
+    const MONITOR = 2;
+    /** Page 10 has two closed periods, 1 then 2, in the Monitor tables; the AMS has an evaluation with the same ids. */
+    async function monitorPeriods() {
+      await insert('evaluations', 1, 10, '2025-03-01', 'monitor');
+      await insert('evaluations', 2, 10, '2025-06-01', 'monitor');
+      await insert('evaluations_temp', 2, 10, '2025-06-01', 'monitor');
+      await insert('evaluations', 2, 10, '2025-06-01');
+      await insert('evaluations_temp', 2, 10, '2025-06-01');
+    }
+
+    it('removes a frozen Monitor evaluation, brings back the one before it, and leaves the AMS alone', async () => {
+      await monitorPeriods();
+
+      await removeFrozen(2, 10, MONITOR);
+
+      expect(await ids('evaluations', 'monitor')).toEqual([1]);
+      expect(await ids('evaluations_temp', 'monitor')).toEqual([]);
+      expect(await latest('monitor')).toEqual([row(10, 1)]);
+      expect(await ids('evaluations')).toEqual([2]);
+      expect(await ids('evaluations_temp')).toEqual([2]);
+      expect(await latest()).toEqual([row(10, 2)]);
+    });
+
+    it('can be repeated', async () => {
+      await monitorPeriods();
+
+      await removeFrozen(2, 10, MONITOR);
+      await removeFrozen(2, 10, MONITOR);
+
+      expect(await ids('evaluations', 'monitor')).toEqual([1]);
+      expect(await latest('monitor')).toEqual([row(10, 1)]);
+    });
   });
 });

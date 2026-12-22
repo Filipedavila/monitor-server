@@ -279,17 +279,21 @@ export class EvaluationRepository extends ContextAwareRepository<
     return rows[0];
   }
 
-  async deleteEvaluation(evaluation: Evaluation, websiteId: number): Promise<void> {
+  async deleteEvaluation(
+    evaluation: Evaluation,
+    websiteId: number,
+    contextId?: number,
+  ): Promise<void> {
     await this.runInTransaction(({ manager }) =>
-      this.removeAndQueueCleanup(manager, evaluation, websiteId),
+      this.removeAndQueueCleanup(manager, evaluation, websiteId, contextId),
     );
   }
 
-  /** Removes the evaluation and queues the removal of its files and analytics data. */
   async removeAndQueueCleanup(
     manager: EntityManager,
     evaluation: Evaluation,
     websiteId: number,
+    contextId?: number,
   ): Promise<void> {
     const artifacts = await manager.findBy(EvaluationArtifact, { evaluationId: evaluation.id });
     await manager.delete(Evaluation, evaluation.id);
@@ -305,6 +309,7 @@ export class EvaluationRepository extends ContextAwareRepository<
         websiteId: websiteId,
         pageId: evaluation.pageId,
         evaluationDate: evaluation.evaluationDate?.toString() ?? '',
+        contextId,
         frozen: !!evaluation.frozenAt,
         storageKeys: artifacts.map((artifact) => artifact.storageKey),
       },

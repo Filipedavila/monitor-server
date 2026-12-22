@@ -33,10 +33,13 @@ export class EvaluationLocalStorageStrategy implements EvaluationStorage, OnModu
     await fs.mkdir(this.BASE_PATH, { recursive: true });
   }
 
-private buildSafeKeys(evalIdentifier: EvaluationIdentifier): { prefixDir: string; baseFileName: string } {
+  private buildSafeKeys(evalIdentifier: EvaluationIdentifier): {
+    prefixDir: string;
+    baseFileName: string;
+  } {
     const safeDate = new Date(evalIdentifier.evaluationDate).toISOString().slice(0, 10);
     const prefixDir = `${this.BASE_PATH}${safeDate}/${evalIdentifier.websiteId}`;
-    
+
     const baseFileName = `${evalIdentifier.pageId}_${evalIdentifier.evaluationId}`;
 
     return { prefixDir, baseFileName };
@@ -81,9 +84,7 @@ private buildSafeKeys(evalIdentifier: EvaluationIdentifier): { prefixDir: string
     return error instanceof Error && 'code' in error;
   }
 
-  /**
-   * Remove ficheiros de forma idempotente, tratando ENOENT como no-op.
-   */
+  /** Idempotent: a file that is already gone (ENOENT) is not an error. */
   private async safeUnlink(filePath: string): Promise<void> {
     try {
       await fs.unlink(filePath);
