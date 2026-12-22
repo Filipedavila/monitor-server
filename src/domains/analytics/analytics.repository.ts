@@ -41,19 +41,6 @@ export class AnalyticRepository {
     return rows[0];
   }
 
-  async getGlobalAMS(): Promise<any> {
-    const query = `
-      SELECT * FROM accessibility.v_global_ams
-    `;
-
-    const result = await this.clickHouseClient.query({
-      query,
-      format: 'JSONEachRow',
-    });
-    const rows = await result.json<any>();
-    return rows[0];
-  }
-
   async getGlobalSummary(): Promise<any> {
     const query = `
       SELECT * FROM accessibility.v_global_summary

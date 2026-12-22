@@ -10,7 +10,6 @@ export class ExportQueryRegistryService {
     ExportResource.WEBSITE,
     ExportResource.INSTITUTION,
     ExportResource.LATEST_PAGES_EVALUATION,
-    ExportResource.ALL_PAGES_EVALUATIONS,
   ];
 
   resolveQuery(resource: ExportResource, entityId?: string): string {
@@ -24,9 +23,6 @@ export class ExportQueryRegistryService {
 
       case ExportResource.OBSERVATORY:
         return EXPORT_QUERIES.globalObservatory;
-
-      case ExportResource.GLOBAL:
-        return EXPORT_QUERIES.globalAMS; // or create a separate global query
 
       case ExportResource.DIRECTORY:
         return EXPORT_QUERIES.globalDirectory;
@@ -42,9 +38,6 @@ export class ExportQueryRegistryService {
 
       case ExportResource.LATEST_PAGES_EVALUATION:
         return EXPORT_QUERIES.latestPageEvaluation;
-
-      case ExportResource.ALL_PAGES_EVALUATIONS:
-        return EXPORT_QUERIES.allPagesEvaluations;
 
       default:
         throw new BadRequestException(`Unsupported export resource: ${resource}`);

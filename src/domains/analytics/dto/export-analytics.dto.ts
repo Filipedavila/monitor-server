@@ -1,6 +1,6 @@
 import { IsDefined, IsEnum, IsInt, IsNotEmpty, IsString, Min, ValidateIf } from 'class-validator';
 import { Type } from 'class-transformer';
-import { ExportFormat, ExportContext, ExportResource } from '../queries/type';
+import { ExportFormat, ExportResource } from '../queries/type';
 
 const RESOURCES_REQUIRING_ENTITY = new Set<ExportResource>([
   ExportResource.WEBSITE,
@@ -8,7 +8,6 @@ const RESOURCES_REQUIRING_ENTITY = new Set<ExportResource>([
   ExportResource.INSTITUTION,
   ExportResource.DIRECTORY,
   ExportResource.LATEST_PAGES_EVALUATION,
-  ExportResource.ALL_PAGES_EVALUATIONS,
 ]);
 
 export class ExportAnalyticsDto {
@@ -17,9 +16,6 @@ export class ExportAnalyticsDto {
 
   @IsEnum(ExportFormat)
   format: ExportFormat;
-
-  @IsEnum(ExportContext)
-  context: ExportContext;
 
   @ValidateIf(
     (o: ExportAnalyticsDto) =>

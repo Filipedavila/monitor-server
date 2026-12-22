@@ -76,7 +76,6 @@ export class ExportService {
       website: 'resourceId',
       institution: 'resourceId',
       'latest-pages-evaluation': 'resourceId',
-      'all-pages-evaluations': 'resourceId',
     };
 
     const paramName = paramMap[resource];

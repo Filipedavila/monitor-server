@@ -5,20 +5,13 @@ export enum ExportResource {
   TAG = 'tag',
   WEBSITE = 'website',
   INSTITUTION = 'institution',
-  GLOBAL = 'global',
   LATEST_PAGES_EVALUATION = 'latest-pages-evaluation',
-  ALL_PAGES_EVALUATIONS = 'all-pages-evaluations',
 }
 
 export enum ExportFormat {
   CSV = 'csv',
   JSON = 'json',
   PARQUET = 'parquet',
-}
-
-export enum ExportContext {
-  AMS = 'ams',
-  OBS = 'obs',
 }
 
 export interface ExportExecutionContext {
@@ -38,8 +31,8 @@ export interface ResourceQuerySet {
   plotScore: string;
   scoreDistribution: string;
   scoreMetrics: string;
-  metrics: string;
-  rulesLatestQuartiles: string;
+  metrics?: string;
+  rulesLatestQuartiles?: string;
 }
 
 export type ExportRegistry = Record<ResourceExportTarget, ResourceExportQuery>;
@@ -50,10 +43,8 @@ export type ResourceExportTarget =
   | 'directory'
   | 'tag'
   | 'website'
-  | 'global'
   | 'institution'
-  | 'latest-pages-evaluation'
-  | 'all-pages-evaluations';
+  | 'latest-pages-evaluation';
 
 export interface ResourceExportQuery {
   globalAMS: string;
@@ -63,7 +54,6 @@ export interface ResourceExportQuery {
   globalEntity: string;
   globalTag: string;
   latestPageEvaluation: string;
-  allPagesEvaluations: string;
 }
 
 export interface FileStreamResult {
