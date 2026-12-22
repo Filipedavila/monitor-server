@@ -1,11 +1,11 @@
 /**
- * Queries de um website (apenas observatório).
+ * Queries of one website (Observatory only).
  *
- * Todas partem de v_latest_pages_evaluations, que já aplica:
- *  - deduplicação (temp vs principal, version, is_deleted)
- *  - página no observatório
- *  - website no observatório
- *  - website com pelo menos um diretório no observatório
+ * All read v_latest_pages_evaluations_observatory_lookup, which already applies:
+ *  - deduplication (temp vs final, version, is_deleted)
+ *  - page in the Observatory
+ *  - website in the Observatory
+ *  - website with at least one Observatory directory
  */
 const QUARTILE_TYPE =
   'Tuple(total String, percentage String, interval Tuple(lower String, upper String))';
@@ -26,15 +26,12 @@ export const EVALUATIONS_COMBINED_LATEST_CTE = `
             failed_rules,
             warning_rules,
             passed_rules
-        FROM v_latest_pages_evaluations
+        FROM v_latest_pages_evaluations_observatory_lookup
         WHERE website_id = {resourceId: UInt32}
     )
 `;
 
-/**
- * Explode os Maps failed/passed em linhas (page_id, rule_id, cnt).
- * Substitui a leitura direta de evaluations / evaluations_temp.
- */
+/** One row per rule of the failed/passed Maps of each page: (page_id, rule_id, cnt). */
 const FLATTENED_RULES_CTE = `
     flattened_rules AS (
         SELECT
@@ -149,7 +146,7 @@ WITH
     ${EVALUATIONS_COMBINED_LATEST_CTE},
     ${FLATTENED_RULES_CTE},
 
-    -- Agregação por regra e resultado + enriquecimento com o dicionário
+    -- Aggregation by rule and result, with the dictionary data
     rules_match AS (
         SELECT
             rule_result,
@@ -163,7 +160,7 @@ WITH
     )
 
 SELECT
-    -- Top 10 erros (ordenados por ocorrências, desc)
+    -- Top 10 errors, by occurrences
     arrayMap(
         t -> map(
             'key', t.2,
@@ -178,7 +175,7 @@ SELECT
         )
     ) AS errorsDistribution,
 
-    -- Top 10 boas práticas
+    -- Top 10 best practices
     arrayMap(
         t -> map(
             'key', t.2,
@@ -193,7 +190,7 @@ SELECT
         )
     ) AS bestPracticesDistribution,
 
-    -- Métricas por regra (indexadas por rule_id)
+    -- Metrics per rule, keyed by rule_id
     mapFromArrays(
         groupArrayIf(rule_key, rule_result = 'passed'),
         groupArrayIf(
@@ -229,7 +226,7 @@ WITH
     ${EVALUATIONS_COMBINED_LATEST_CTE},
     ${FLATTENED_RULES_CTE},
 
-    -- Métricas base e quartis exatos por regra
+    -- Base metrics and exact quartiles per rule
     base_metrics AS (
         SELECT
             rule_result,
@@ -243,7 +240,7 @@ WITH
         GROUP BY rule_result, rule_id
     ),
 
-    -- Baldes por quartil (descarta baldes vazios)
+    -- Quartile buckets, without the empty ones
     quartiles_built AS (
         SELECT
             rule_result,

@@ -1,6 +1,6 @@
 export const EVALUATIONS_COMBINED_LATEST_CTE = `
     combined_latest AS (
-        SELECT * FROM v_latest_pages_evaluations
+        SELECT * FROM v_latest_pages_evaluations_observatory
         WHERE has(dictGet('directories_metadata_dict', 'website_ids', {resourceId: UInt64}), website_id)
     )
 `;

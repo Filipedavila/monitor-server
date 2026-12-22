@@ -23,7 +23,7 @@ export const SEARCH_WEBSITES_QUERY = `
                   page_id,
                   score
               FROM latest_page_evaluations_temp
-              WHERE (website_id IN (
+              WHERE context = 'ams' AND (website_id IN (
                   SELECT website_id
                   FROM filtered_websites
               )) AND dictGetOrDefault('pages_context_dict', 'is_in_observatory', page_id, false) = true
@@ -37,7 +37,7 @@ export const SEARCH_WEBSITES_QUERY = `
                   score
               FROM latest_page_evaluations
               FINAL
-              WHERE (website_id IN (
+              WHERE context = 'ams' AND (website_id IN (
                   SELECT website_id
                   FROM filtered_websites
               )) AND dictGetOrDefault('pages_context_dict', 'is_in_observatory', page_id, false) = true 
