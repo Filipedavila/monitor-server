@@ -1,5 +1,8 @@
-
+-- Marks an evaluation of the current period as removed, in one context.
+-- The column is qualified because the SELECT also names a value is_deleted.
+-- Parameters: {context:String} ('ams' or 'monitor'), {evaluationId:UInt32}.
 INSERT INTO accessibility.evaluations_temp (
+    context,
     evaluation_id,
     directories_ids,
     institution_id,
@@ -9,14 +12,11 @@ INSERT INTO accessibility.evaluations_temp (
     score,
     rule_id,
     count,
-    rule_weight,
-    rule_trust,
-    rule_type,
     rule_result,
-    rule_counts,
     is_deleted
 )
-SELECT 
+SELECT
+    context,
     evaluation_id,
     directories_ids,
     institution_id,
@@ -26,12 +26,10 @@ SELECT
     score,
     rule_id,
     count,
-    rule_weight,
-    rule_trust,
-    rule_type,
     rule_result,
-    rule_counts,
     1 AS is_deleted
 FROM accessibility.evaluations_temp FINAL
-PREWHERE is_deleted = 0 AND is_migrated = 0
-WHERE evaluation_id = {evaluationId:UInt32};
+WHERE context = {context:String}
+  AND evaluation_id = {evaluationId:UInt32}
+  AND evaluations_temp.is_deleted = 0
+  AND is_migrated = 0;

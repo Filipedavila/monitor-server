@@ -1,5 +1,5 @@
--- Seed data for evaluations and evaluations tables
 INSERT INTO evaluations (
+    context,
     evaluation_id,
     directories_ids,
     institution_id,
@@ -17,6 +17,7 @@ WITH
         FROM rules_dict
     ) AS global_rules
 SELECT
+    'ams' AS context,
     number + 100000000 AS evaluation_id,
     directories_ids,
     institution_id,
@@ -50,8 +51,8 @@ FROM (
 ARRAY JOIN selected_rules AS rule_tuple;
 
 
---- Seed data for evaluations_temp table
 INSERT INTO evaluations_temp (
+    context,
     evaluation_id,
     directories_ids,
     institution_id,
@@ -69,6 +70,7 @@ WITH
         FROM rules_dict
     ) AS global_rules
 SELECT
+    'ams' AS context,
     number + 1000000 AS evaluation_id,
     directories_ids,
     institution_id,

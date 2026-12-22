@@ -1,6 +1,3 @@
--- ============================================================================
--- 1. VIEW TOP 3 WEBSITES
--- ============================================================================
 CREATE OR REPLACE VIEW accessibility.v_top_3_global_websites AS
 SELECT
     groupArray(
@@ -50,7 +47,7 @@ FROM (
                 toUInt64(ifNull(website_id, 0)),
                 toUInt32(0)
             ) AS page_count
-        FROM accessibility.v_latest_pages_evaluations
+        FROM accessibility.v_latest_pages_evaluations_observatory
         WHERE website_id IS NOT NULL
         GROUP BY website_id
         ORDER BY
@@ -64,9 +61,6 @@ FROM (
     ORDER BY index ASC
 );
 
--- ============================================================================
--- 5. VIEW GLOBAL SUMMARY
--- ============================================================================
 CREATE OR REPLACE VIEW accessibility.v_global_summary AS
 SELECT
     s.score AS score,
