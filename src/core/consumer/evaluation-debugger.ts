@@ -9,6 +9,7 @@ export interface EvaluationDebuggerDeps {
   stream: string;
   group: string;
   consumer: string;
+  table: string;
 }
 
 /**
@@ -42,7 +43,7 @@ export class EvaluationDebugger {
   async redisState(when: string) {
     if (!this.enabled) return;
 
-    const { redis, blocking, clickhouse, stream, group, consumer } = this.deps;
+    const { redis, blocking, clickhouse, stream, group, consumer, table } = this.deps;
 
     this.log(`===== Debug Redis (${when}) =====`);
 
@@ -70,9 +71,10 @@ export class EvaluationDebugger {
     await this.probe('XREVRANGE (last 3)', () => redis.xrevrange(stream, '+', '-', 'COUNT', 3));
 
     await this.probe('ClickHouse ping', () => clickhouse.ping());
-    await this.probe('ClickHouse count(evaluations_temp)', async () => {
+    await this.probe(`ClickHouse count(${table})`, async () => {
       const rs = await clickhouse.query({
-        query: 'SELECT count() AS n FROM evaluations_temp',
+        query: 'SELECT count() AS n FROM {table:Identifier}',
+        query_params: { table },
         format: 'JSONEachRow',
       });
       return rs.json();

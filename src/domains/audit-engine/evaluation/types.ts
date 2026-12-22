@@ -20,6 +20,7 @@ export interface IMetricData {
   score: number;
   rule_id: string;
   count: number;
+  ruleset_version?: string;
 }
 
 export interface PageMetadata {
@@ -103,3 +104,6 @@ export interface EvaluationTargetMetadata {
   institution_id: number | null;
   directories_ids: number[];
 }
+
+/** Value of the `context` column of the ClickHouse tables. */
+export type AnalyticsContext = 'ams' | 'monitor';

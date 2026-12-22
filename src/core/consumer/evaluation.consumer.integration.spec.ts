@@ -6,6 +6,7 @@ import { GenericContainer, StartedTestContainer, Wait } from 'testcontainers';
 import { REDIS_GROUPS, REDIS_STREAMS } from 'src/redis/types';
 
 import { EvaluationConsumer } from './evaluation.consumer';
+import { MonitorEvaluationConsumer } from './monitor-evaluation.consumer';
 
 const STREAM = REDIS_STREAMS.ANALYTICS_EVALUATION_BUFFER;
 const GROUP = REDIS_GROUPS.ANALYTICS_EVALUATION_GROUP;
@@ -22,6 +23,7 @@ const row = (pageId: number, change: object = {}) => ({
   rule_id: 'r1',
   count: 1,
   rule_result: 'failed',
+  ruleset_version: '2.0.0',
   ...change,
 });
 
@@ -86,7 +88,8 @@ describe('EvaluationConsumer', () => {
   const losingAnswers = (lose: (rows: unknown[]) => boolean) => ({
     insert: (async (args: { values: unknown[] }) => {
       const result = await clickHouse.insert(args as never);
-      if (lose(args.values)) throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
+      if (lose(args.values))
+        throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
       return result;
     }) as unknown as ClickHouseClient['insert'],
   });
@@ -98,7 +101,7 @@ describe('EvaluationConsumer', () => {
 
   const insertedPages = async () => {
     const result = await clickHouse.query({
-      query: 'SELECT page_id FROM evaluations_temp ORDER BY page_id',
+      query: "SELECT page_id FROM evaluations_temp WHERE context = 'ams' ORDER BY page_id",
       format: 'JSONEachRow',
     });
     return (await result.json<{ page_id: number }>()).map((r) => r.page_id);
@@ -121,6 +124,23 @@ describe('EvaluationConsumer', () => {
 
     await until(async () => (await redis.xlen(STREAM)) === 0);
     expect(await insertedPages()).toEqual([1]);
+  });
+
+  it('stores the version of the ruleset, and leaves it empty when the message has none', async () => {
+    await publish(row(1));
+    await publish(row(2, { ruleset_version: undefined }));
+
+    await start();
+
+    await until(async () => (await redis.xlen(STREAM)) === 0);
+    const result = await clickHouse.query({
+      query: 'SELECT page_id, ruleset_version FROM evaluations_temp ORDER BY page_id',
+      format: 'JSONEachRow',
+    });
+    expect(await result.json()).toEqual([
+      { page_id: 1, ruleset_version: '2.0.0' },
+      { page_id: 2, ruleset_version: '' },
+    ]);
   });
 
   it.each([
@@ -295,10 +315,90 @@ describe('EvaluationConsumer', () => {
     expect(await redis.xlen(DEAD)).toBe(1);
   });
 
+  describe('of the Monitor', () => {
+    const MONITOR_STREAM = REDIS_STREAMS.ANALYTICS_MONITOR_EVALUATION_BUFFER;
+    let monitor: MonitorEvaluationConsumer;
+
+    const publishMonitor = (value: object) =>
+      redis.xadd(MONITOR_STREAM, '*', 'data', JSON.stringify([value]));
+
+    const monitorRows = async () => {
+      const result = await clickHouse.query({
+        query: `SELECT page_id, institution_id FROM evaluations_temp
+                WHERE context = 'monitor' ORDER BY page_id`,
+        format: 'JSONEachRow',
+      });
+      return result.json<{ page_id: number; institution_id: number }>();
+    };
+
+    const startMonitor = async () => {
+      monitor = new MonitorEvaluationConsumer(redis, clickHouse);
+      await monitor.onModuleInit();
+    };
+
+    afterEach(() => monitor.onModuleDestroy());
+
+    it('keeps its evaluations apart from the ones of the AMS', async () => {
+      await publish(row(1));
+      await publishMonitor(row(2));
+
+      await start();
+      await startMonitor();
+
+      await until(
+        async () => (await redis.xlen(STREAM)) === 0 && (await redis.xlen(MONITOR_STREAM)) === 0,
+      );
+      expect(await insertedPages()).toEqual([1]);
+      expect((await monitorRows()).map((r) => r.page_id)).toEqual([2]);
+    });
+
+    it('stamps the context of the stream on every row', async () => {
+      await publish(row(1));
+      await publishMonitor(row(2));
+
+      await start();
+      await startMonitor();
+
+      await until(
+        async () => (await redis.xlen(STREAM)) === 0 && (await redis.xlen(MONITOR_STREAM)) === 0,
+      );
+      const result = await clickHouse.query({
+        query: 'SELECT context, page_id FROM evaluations_temp ORDER BY page_id',
+        format: 'JSONEachRow',
+      });
+      expect(await result.json()).toEqual([
+        { context: 'ams', page_id: 1 },
+        { context: 'monitor', page_id: 2 },
+      ]);
+    });
+
+    it('sets a bad message aside in its own stream', async () => {
+      await publishMonitor(row(1, { score: 'abc' }));
+      await publishMonitor(row(2));
+
+      await startMonitor();
+
+      await until(async () => (await redis.xlen(MONITOR_STREAM)) === 0);
+      expect((await monitorRows()).map((r) => r.page_id)).toEqual([2]);
+      expect(await redis.xlen(`${MONITOR_STREAM}:dead`)).toBe(1);
+      expect(await redis.xlen(DEAD)).toBe(0);
+    });
+
+    it('accepts a website without an institution', async () => {
+      await publishMonitor(row(1, { institution_id: null }));
+
+      await startMonitor();
+
+      await until(async () => (await redis.xlen(MONITOR_STREAM)) === 0);
+      expect(await monitorRows()).toEqual([{ page_id: 1, institution_id: 0 }]);
+    });
+  });
+
   it('warns when the table does not deduplicate', async () => {
     await clickHouse.command({ query: 'CREATE DATABASE IF NOT EXISTS old' });
     await clickHouse.command({
-      query: 'CREATE TABLE IF NOT EXISTS old.evaluations_temp (a UInt8) ENGINE = MergeTree ORDER BY a',
+      query:
+        'CREATE TABLE IF NOT EXISTS old.evaluations_temp (a UInt8) ENGINE = MergeTree ORDER BY a',
     });
     const warn = jest.spyOn(Logger.prototype, 'warn');
     const old = createClient({
