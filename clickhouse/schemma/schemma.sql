@@ -12,7 +12,8 @@ CREATE TABLE evaluations (
     score Decimal32(2),
     rule_id LowCardinality(String), 
     count UInt32,
-    rule_result LowCardinality(String)
+    rule_result LowCardinality(String),
+    INDEX ix_evaluation_id evaluation_id TYPE bloom_filter(0.01) GRANULARITY 1
 ) ENGINE = MergeTree()
 PARTITION BY (context, toYear(evaluation_date))
 ORDER BY (context, website_id, rule_id, toDate(evaluation_date));
@@ -35,7 +36,8 @@ CREATE TABLE accessibility.latest_page_evaluations (
     warning_rules Map(LowCardinality(String), UInt32),
     passed_rules Map(LowCardinality(String), UInt32),
     version UInt64 DEFAULT toUnixTimestamp64Milli(toDateTime64(evaluation_date, 3)),
-    is_deleted UInt8 DEFAULT 0
+    is_deleted UInt8 DEFAULT 0,
+    INDEX ix_page page_id TYPE bloom_filter(0.01) GRANULARITY 1
 ) ENGINE = ReplacingMergeTree(version)
 ORDER BY (context, website_id, page_id)
 SETTINGS index_granularity = 4096;
@@ -111,7 +113,8 @@ CREATE TABLE evaluations_temp (
     updated_at DateTime DEFAULT now(),
     version UInt64 DEFAULT toUInt64(toUnixTimestamp64Milli(now64(3))),
     is_deleted UInt8 DEFAULT 0,
-    is_migrated UInt8 DEFAULT 0
+    is_migrated UInt8 DEFAULT 0,
+    INDEX ix_evaluation_id evaluation_id TYPE bloom_filter(0.01) GRANULARITY 1
 ) ENGINE = ReplacingMergeTree(version, is_deleted)
 ORDER BY (context, website_id, page_id, evaluation_id, rule_id)
 -- The consumer sends a token with each batch: without this setting it is ignored
@@ -132,7 +135,8 @@ CREATE TABLE latest_page_evaluations_temp (
     total_error_count UInt32,
     failed_rules Map(LowCardinality(String), UInt32),
     warning_rules Map(LowCardinality(String), UInt32),
-    passed_rules Map(LowCardinality(String), UInt32)
+    passed_rules Map(LowCardinality(String), UInt32),
+    INDEX ix_page page_id TYPE bloom_filter(0.01) GRANULARITY 1
 ) ENGINE = MergeTree()
 ORDER BY (context, website_id, page_id);
 
@@ -230,6 +234,48 @@ WHERE context = 'ams'
       AND is_deleted = 0
       AND page_id NOT IN (SELECT page_id FROM accessibility.latest_page_evaluations_temp WHERE context = 'ams');
 
+-- Same rows as v_latest_pages_evaluations_observatory, to look up one website or page.
+-- Always filter by website_id or page_id: without a filter the base view is faster.
+CREATE OR REPLACE VIEW accessibility.v_latest_pages_evaluations_observatory_lookup AS
+SELECT website_id, page_id, evaluation_id, evaluation_date, score,
+    aaa_error_count, aa_error_count, a_error_count, total_error_count,
+    failed_rules, warning_rules, passed_rules
+FROM accessibility.latest_page_evaluations_temp
+WHERE context = 'ams'
+      AND website_id IN (SELECT website_id FROM institution_websites_dict
+        WHERE is_in_observatory = true
+          AND arrayExists(
+                x -> dictGetOrDefault('directories_metadata_dict', 'is_in_observatory', x, false) = true,
+                directories_ids
+              ))
+      AND dictGetOrDefault('pages_context_dict', 'is_in_observatory', page_id, false) = true
+      AND dictGetOrDefault('pages_context_dict', 'is_in_ams', page_id, false) = true
+      AND dictGetOrDefault('pages_context_dict', 'is_archived', page_id, false) = false
+      AND dictGetOrDefault('pages_context_dict', 'is_deleted', page_id, false) = false
+UNION ALL
+SELECT m.website_id, m.page_id, m.evaluation_id, m.evaluation_date, m.score, m.aaa_error_count, m.aa_error_count, m.a_error_count, m.total_error_count, m.failed_rules, m.warning_rules, m.passed_rules
+FROM (
+    SELECT website_id, page_id, evaluation_id, evaluation_date, score,
+    aaa_error_count, aa_error_count, a_error_count, total_error_count,
+    failed_rules, warning_rules, passed_rules
+    FROM accessibility.latest_page_evaluations FINAL
+    WHERE context = 'ams'
+      AND website_id IN (SELECT website_id FROM institution_websites_dict
+        WHERE is_in_observatory = true
+          AND arrayExists(
+                x -> dictGetOrDefault('directories_metadata_dict', 'is_in_observatory', x, false) = true,
+                directories_ids
+              ))
+      AND dictGetOrDefault('pages_context_dict', 'is_in_observatory', page_id, false) = true
+      AND dictGetOrDefault('pages_context_dict', 'is_in_ams', page_id, false) = true
+      AND dictGetOrDefault('pages_context_dict', 'is_archived', page_id, false) = false
+      AND dictGetOrDefault('pages_context_dict', 'is_deleted', page_id, false) = false
+      AND is_deleted = 0
+) AS m
+LEFT ANTI JOIN (
+    SELECT website_id, page_id FROM accessibility.latest_page_evaluations_temp WHERE context = 'ams'
+) AS t ON m.website_id = t.website_id AND m.page_id = t.page_id;
+
 CREATE OR REPLACE VIEW accessibility.v_latest_pages_evaluations_ams AS
 SELECT website_id, page_id, evaluation_id, evaluation_date, score,
     aaa_error_count, aa_error_count, a_error_count, total_error_count,
@@ -251,6 +297,34 @@ WHERE context = 'ams'
       AND is_deleted = 0
       AND page_id NOT IN (SELECT page_id FROM accessibility.latest_page_evaluations_temp WHERE context = 'ams');
 
+-- Same rows as v_latest_pages_evaluations_ams, to look up one website or page.
+-- Always filter by website_id or page_id: without a filter the base view is faster.
+CREATE OR REPLACE VIEW accessibility.v_latest_pages_evaluations_ams_lookup AS
+SELECT website_id, page_id, evaluation_id, evaluation_date, score,
+    aaa_error_count, aa_error_count, a_error_count, total_error_count,
+    failed_rules, warning_rules, passed_rules
+FROM accessibility.latest_page_evaluations_temp
+WHERE context = 'ams'
+      AND dictGetOrDefault('pages_context_dict', 'is_in_ams', page_id, false) = true
+      AND dictGetOrDefault('pages_context_dict', 'is_archived', page_id, false) = false
+      AND dictGetOrDefault('pages_context_dict', 'is_deleted', page_id, false) = false
+UNION ALL
+SELECT m.website_id, m.page_id, m.evaluation_id, m.evaluation_date, m.score, m.aaa_error_count, m.aa_error_count, m.a_error_count, m.total_error_count, m.failed_rules, m.warning_rules, m.passed_rules
+FROM (
+    SELECT website_id, page_id, evaluation_id, evaluation_date, score,
+    aaa_error_count, aa_error_count, a_error_count, total_error_count,
+    failed_rules, warning_rules, passed_rules
+    FROM accessibility.latest_page_evaluations FINAL
+    WHERE context = 'ams'
+      AND dictGetOrDefault('pages_context_dict', 'is_in_ams', page_id, false) = true
+      AND dictGetOrDefault('pages_context_dict', 'is_archived', page_id, false) = false
+      AND dictGetOrDefault('pages_context_dict', 'is_deleted', page_id, false) = false
+      AND is_deleted = 0
+) AS m
+LEFT ANTI JOIN (
+    SELECT website_id, page_id FROM accessibility.latest_page_evaluations_temp WHERE context = 'ams'
+) AS t ON m.website_id = t.website_id AND m.page_id = t.page_id;
+
 
 -- Global statistics
 DROP VIEW IF EXISTS mv_global_statistics;
@@ -269,7 +343,8 @@ CREATE TABLE global_statistics (
     pagesWithoutAAAErrors_count UInt32,
     pagesWithoutAAErrors_count UInt32,
     pagesWithoutAErrors_count UInt32,
-    total_errors_sum UInt64
+    total_errors_sum UInt64,
+    top_websites Array(Tuple(index UInt64, id UInt64, directoryId UInt64, entity String, name String, score Float64))
 ) ENGINE = MergeTree
 ORDER BY tuple();
 
@@ -292,7 +367,70 @@ SELECT
     countIf(aaa_error_count = 0)                       AS pagesWithoutAAAErrors_count,
     countIf(aa_error_count = 0)                        AS pagesWithoutAAErrors_count,
     countIf(a_error_count = 0)                         AS pagesWithoutAErrors_count,
-    sum(total_error_count)                             AS total_errors_sum
+    sum(total_error_count)                             AS total_errors_sum,
+    (
+    SELECT
+        groupArray(
+            CAST(
+                tuple(
+                    toUInt64(ifNull(index, 0)),
+                    toUInt64(ifNull(id, 0)),
+                    toUInt64(ifNull(directoryId, 0)),
+                    toString(ifNull(entity, '')),
+                    toString(ifNull(name, '')),
+                    toFloat64(ifNull(score, 0))
+                ),
+                'Tuple(index UInt64, id UInt64, directoryId UInt64, entity String, name String, score Float64)'
+            )
+        ) AS topWebsites
+    FROM (
+        SELECT
+            ROW_NUMBER() OVER (
+                ORDER BY
+                    avg_score DESC,
+                    page_count DESC,
+                    pagesWithoutErrorsAAA DESC,
+                    pagesWithoutErrorsAA DESC,
+                    pagesWithoutErrorsA DESC
+            ) AS index,
+            website_id AS id,
+            toUInt64(if(empty(meta.3), 0, ifNull(meta.3[1], 0))) AS directoryId,
+            ifNull(meta.1, '') AS entity,
+            ifNull(meta.2, '') AS name,
+            avg_score AS score
+        FROM (
+            SELECT
+                toUInt64(ifNull(website_id, 0)) AS website_id,
+                toFloat64(ifNull(avg(score), 0)) AS avg_score,
+                countIf(ifNull(a_error_count, 0) = 0 AND ifNull(aa_error_count, 0) > 0) AS pagesWithoutErrorsA,
+                countIf(ifNull(a_error_count, 0) = 0 AND ifNull(aa_error_count, 0) = 0 AND ifNull(aaa_error_count, 0) > 0) AS pagesWithoutErrorsAA,
+                countIf(ifNull(a_error_count, 0) = 0 AND ifNull(aa_error_count, 0) = 0 AND ifNull(aaa_error_count, 0) = 0) AS pagesWithoutErrorsAAA,
+                dictGetOrDefault(
+                    'institution_websites_dict',
+                    ('institution_name', 'website_title', 'directories_ids'),
+                    toUInt64(ifNull(website_id, 0)),
+                    (CAST('' AS String), CAST('' AS String), CAST([] AS Array(UInt64)))
+                ) AS meta,
+                dictGetUInt32OrDefault(
+                    'institution_websites_dict',
+                    'page_count',
+                    toUInt64(ifNull(website_id, 0)),
+                    toUInt32(0)
+                ) AS page_count
+            FROM accessibility.v_latest_pages_evaluations_observatory
+            WHERE website_id IS NOT NULL
+            GROUP BY website_id
+            ORDER BY
+                avg_score DESC,
+                page_count DESC,
+                pagesWithoutErrorsAAA DESC,
+                pagesWithoutErrorsAA DESC,
+                pagesWithoutErrorsA DESC
+            LIMIT 3
+        )
+        ORDER BY index ASC
+    )
+    ) AS top_websites
 FROM accessibility.v_latest_pages_evaluations_observatory;
 
 
@@ -603,3 +741,30 @@ WHERE context = 'monitor'
       AND is_deleted = 0
       AND page_id NOT IN (SELECT page_id FROM accessibility.latest_page_evaluations_temp WHERE context = 'monitor');
 
+-- Same rows as v_latest_pages_evaluations_monitor, to look up one website or page.
+-- Always filter by website_id or page_id: without a filter the base view is faster.
+CREATE OR REPLACE VIEW accessibility.v_latest_pages_evaluations_monitor_lookup AS
+SELECT website_id, page_id, evaluation_id, evaluation_date, score,
+    aaa_error_count, aa_error_count, a_error_count, total_error_count,
+    failed_rules, warning_rules, passed_rules
+FROM accessibility.latest_page_evaluations_temp
+WHERE context = 'monitor'
+      AND dictGetOrDefault('pages_context_dict', 'is_in_mymonitor', page_id, false) = true
+      AND dictGetOrDefault('pages_context_dict', 'is_archived', page_id, false) = false
+      AND dictGetOrDefault('pages_context_dict', 'is_deleted', page_id, false) = false
+UNION ALL
+SELECT m.website_id, m.page_id, m.evaluation_id, m.evaluation_date, m.score, m.aaa_error_count, m.aa_error_count, m.a_error_count, m.total_error_count, m.failed_rules, m.warning_rules, m.passed_rules
+FROM (
+    SELECT website_id, page_id, evaluation_id, evaluation_date, score,
+    aaa_error_count, aa_error_count, a_error_count, total_error_count,
+    failed_rules, warning_rules, passed_rules
+    FROM accessibility.latest_page_evaluations FINAL
+    WHERE context = 'monitor'
+      AND dictGetOrDefault('pages_context_dict', 'is_in_mymonitor', page_id, false) = true
+      AND dictGetOrDefault('pages_context_dict', 'is_archived', page_id, false) = false
+      AND dictGetOrDefault('pages_context_dict', 'is_deleted', page_id, false) = false
+      AND is_deleted = 0
+) AS m
+LEFT ANTI JOIN (
+    SELECT website_id, page_id FROM accessibility.latest_page_evaluations_temp WHERE context = 'monitor'
+) AS t ON m.website_id = t.website_id AND m.page_id = t.page_id;
