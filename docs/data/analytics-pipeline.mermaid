@@ -1,7 +1,12 @@
 graph TD
-    Worker["monitor-evaluations, AMS evaluations only"] -->|"XADD"| Stream[("Redis Stream analytics:evaluation:buffer")]
+    Worker["monitor-evaluations"] -->|"XADD, AMS evaluations"| Stream[("Redis Stream analytics:evaluation:buffer")]
     Stream -->|"XREADGROUP, XACK"| Consumer["EvaluationConsumer: batches of 1000 or every 60s"]
     Consumer -->|"invalid JSON"| Dead[("analytics:evaluation:buffer:dead")]
+
+    Worker -->|"XADD, Monitor evaluations"| MonitorStream[("Redis Stream analytics:monitor-evaluation:buffer")]
+    MonitorStream -->|"XREADGROUP, XACK"| MonitorConsumer["MonitorEvaluationConsumer: same batches"]
+    MonitorConsumer -->|"invalid JSON"| MonitorDead[("analytics:monitor-evaluation:buffer:dead")]
+    MonitorConsumer -->|"context = monitor"| Temp
 
     subgraph ClickHouse
         Temp[("evaluations_temp: current quarter, replaceable rows")]
@@ -9,7 +14,7 @@ graph TD
         Latest[("latest_page_evaluations")]
     end
 
-    Consumer --> Temp
+    Consumer -->|"context = ams"| Temp
     Temp -->|"quarterly closure: latest evaluation of each page"| Final
     Final -->|"materialized view"| Latest
 
