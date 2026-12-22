@@ -13,6 +13,7 @@ INSERT INTO accessibility.evaluations_temp (
     rule_id,
     count,
     rule_result,
+    ruleset_version,
     is_deleted
 )
 SELECT
@@ -27,6 +28,7 @@ SELECT
     rule_id,
     count,
     rule_result,
+    ruleset_version,
     1 AS is_deleted
 FROM accessibility.evaluations_temp FINAL
 WHERE context = {context:String}

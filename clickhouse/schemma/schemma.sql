@@ -13,6 +13,7 @@ CREATE TABLE evaluations (
     rule_id LowCardinality(String), 
     count UInt32,
     rule_result LowCardinality(String),
+    ruleset_version LowCardinality(String) DEFAULT '',
     INDEX ix_evaluation_id evaluation_id TYPE bloom_filter(0.01) GRANULARITY 1
 ) ENGINE = MergeTree()
 PARTITION BY (context, toYear(evaluation_date))
@@ -110,6 +111,7 @@ CREATE TABLE evaluations_temp (
     rule_id LowCardinality(String), 
     count UInt32,
     rule_result LowCardinality(String),
+    ruleset_version LowCardinality(String) DEFAULT '',
     updated_at DateTime DEFAULT now(),
     version UInt64 DEFAULT toUInt64(toUnixTimestamp64Milli(now64(3))),
     is_deleted UInt8 DEFAULT 0,

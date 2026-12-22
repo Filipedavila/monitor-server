@@ -9,7 +9,8 @@ INSERT INTO evaluations (
     score,
     rule_id,
     count,
-    rule_result
+    rule_result,
+    ruleset_version
 )
 WITH 
     (
@@ -27,7 +28,8 @@ SELECT
     score,
     rule_tuple.1 AS rule_id,
     toUInt32((rand() % 200) + 1) AS count,
-    rule_tuple.2 AS rule_result
+    rule_tuple.2 AS rule_result,
+    '2.0.0' AS ruleset_version
 FROM (
     SELECT
         number,
@@ -62,7 +64,8 @@ INSERT INTO evaluations_temp (
     score,
     rule_id,
     count,
-    rule_result
+    rule_result,
+    ruleset_version
 )
 WITH 
     (
@@ -80,7 +83,8 @@ SELECT
     score,
     rule_tuple.1 AS rule_id,
     toUInt32((rand() % 200) + 1) AS count,
-    rule_tuple.2 AS rule_result
+    rule_tuple.2 AS rule_result,
+    '2.0.0' AS ruleset_version
 FROM (
     SELECT
         number,
