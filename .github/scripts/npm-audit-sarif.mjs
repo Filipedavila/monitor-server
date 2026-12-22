@@ -3,7 +3,7 @@
 // Usage: node npm-audit-sarif.mjs <audit.json> <output.sarif>
 import { readFileSync, writeFileSync } from 'node:fs';
 
-// Waiting for the puppeteer 22 -> 26 and faker 8 -> 10 major upgrades
+// Waiting for the puppeteer 22 -> 26 major upgrade
 const ACCEPTED = new Set([
   'GHSA-c475-qrg2-pj4r', // basic-ftp (puppeteer)
   'GHSA-5pm8-86m8-9m6r', // basic-ftp (puppeteer)
@@ -11,7 +11,6 @@ const ACCEPTED = new Set([
   'GHSA-jmr9-qjv8-65gv', // extract-zip (puppeteer)
   'GHSA-7pqw-9j4j-h8q3', // extract-zip (puppeteer)
   'GHSA-mrhx-c7xc-m3w5', // zod (puppeteer > chromium-bidi)
-  'GHSA-qxc2-j82w-r537', // @faker-js/faker (tests only)
 ]);
 
 const [input, output] = process.argv.slice(2);
